@@ -755,8 +755,7 @@ function startAgain() {
 }
 
 // ---------- suggest a change ----------
-const REPO = 'Meglajon/StretchYaLegs';
-const APP_VERSION = '4';
+const APP_VERSION = '5';
 const KIND_WORDS = { idea: '💡 Idea', change: '✏️ Change', problem: "🐞 Something's wrong" };
 let suggestKind = 'idea';
 const loadRequests = () => load('syl.requests', []);
@@ -787,11 +786,6 @@ function requestText(r) {
   return `${KIND_WORDS[r.kind]} (${r.area})\n\n${r.text}\n\n${r.context.join('\n')}`;
 }
 
-function requestURL(r) {
-  const title = `[${{ idea: 'Idea', change: 'Change', problem: 'Problem' }[r.kind]}] ${r.text.split('\n')[0].slice(0, 70)}`;
-  const body = `**What would you like?**\n${r.text}\n\n**Which bit of the app:** ${r.area}\n**Type:** ${KIND_WORDS[r.kind]}\n\n---\n_Sent from the app_\n${r.context.map((c) => `- ${c}`).join('\n')}`;
-  return `https://github.com/${REPO}/issues/new?${new URLSearchParams({ title, body, labels: 'change request' })}`;
-}
 
 function captureRequest() {
   const text = $('#suggestText').value.trim();
@@ -814,7 +808,7 @@ function renderSavedRequests() {
   $('#suggestSaved').innerHTML = list.length ? `<h3>Saved on this phone</h3><ul class="saved-req">${list.slice(0, 10).map((r) => `
     <li><span>${esc(r.text.length > 80 ? `${r.text.slice(0, 79)}…` : r.text)}</span>
       <small>${esc(KIND_WORDS[r.kind])} · ${new Date(r.at).toLocaleDateString([], { day: 'numeric', month: 'short' })}</small>
-      <span class="acts"><a class="btn btn-ghost small-btn" href="${esc(requestURL(r))}" target="_blank" rel="noopener" aria-label="Send again">📨</a><button class="btn btn-ghost small-btn" data-share-req="${r.id}" aria-label="Share">📤</button><button class="btn btn-ghost small-btn" data-del-req="${r.id}" aria-label="Delete">✕</button></span>
+      <span class="acts"><button class="btn btn-ghost small-btn" data-share-req="${r.id}" aria-label="Send again">📤</button><button class="btn btn-ghost small-btn" data-del-req="${r.id}" aria-label="Delete">✕</button></span>
     </li>`).join('')}</ul>` : '';
   $$('#suggestSaved [data-share-req]').forEach((b) => b.addEventListener('click', () => { const r = loadRequests().find((x) => x.id === b.dataset.shareReq); if (r) shareRequest(r); }));
   $$('#suggestSaved [data-del-req]').forEach((b) => b.addEventListener('click', () => { save('syl.requests', loadRequests().filter((x) => x.id !== b.dataset.delReq)); renderSavedRequests(); }));
@@ -881,12 +875,6 @@ function bind() {
   $('#welcomeHomeBtn').addEventListener('click', () => setStart(S.home, 'home'));
   $$('[data-suggest]').forEach((b) => b.addEventListener('click', () => { closeSheets(); openSuggest(); }));
   $$('#suggestKind .chip').forEach((c) => c.addEventListener('click', () => { suggestKind = c.dataset.kind; renderSuggestKind(); }));
-  $('#suggestSendBtn').addEventListener('click', () => {
-    const r = captureRequest();
-    if (!r) return;
-    window.open(requestURL(r), '_blank', 'noopener');
-    toast('Thanks! Press "Create" on GitHub to finish sending it.');
-  });
   $('#suggestShareBtn').addEventListener('click', () => { const r = captureRequest(); if (r) shareRequest(r); });
   $$('.sheet').forEach((s) => s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) closeSheets(); }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
