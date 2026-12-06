@@ -23,9 +23,15 @@ Then you get:
 - **Walk mode.** The route on a map with you on it, a timer, and a halfway nudge. It can record where you went.
 - **My walks and places.** Save any walk, import GPX files (from OS Maps, AllTrails, Komoot, Strava), record your own, and save favourite car parks and starting spots. You can also export any route as GPX.
 - **Share.** The share button at the top shows a QR code for a friend to scan, or shares the link.
+- **Start again.** Clears today's answers and goes back to the first screen. Your walks, places and home are kept.
+- **Suggest a change.** At the bottom of each screen and in Settings. It opens a GitHub issue with the suggestion filled in (labelled `change request`), or shares it by message for people without a GitHub account. Suggestions are also kept on the phone.
 - **Supporting info.** The weather at the walk for the next 3 hours, what to take (seasonal and depending on who's coming, e.g. water for the dog, parking coins, a flask), fun ideas (Merlin bird app, binoculars, a pub on the way home), and cafés and pubs near the start.
 
 The app works on any phone browser and can be added to the home screen like a normal app. It saves everything on the phone only: there are no accounts and no tracking.
+
+## Change requests
+
+Suggestions from the app land in [Issues](https://github.com/Meglajon/StretchYaLegs/issues?q=label%3A%22change+request%22) with the `change request` label. You can also add one directly with **New issue → Change request**.
 
 ## Install on your phone
 

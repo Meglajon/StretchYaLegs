@@ -5,7 +5,7 @@ import { buildLoop, pathWords } from './routing.js';
 import { context, packList, funIdeas, SEASON_TEXT } from './advice.js';
 import { distKm, kmForMins, minsForKm, pathKm, thin, parseGPX, toGPX, download } from './geo.js';
 import { makeMap, pin, drawRoute, fit } from './map.js';
-import { settings as S, saveSettings, load, save, myWalks, getWalk, addWalk, removeWalk, myPlaces, getPlace, addPlace, removePlace, walksThisWeek, weekStart } from './store.js';
+import { settings as S, saveSettings, load, save, uid, myWalks, getWalk, addWalk, removeWalk, myPlaces, getPlace, addPlace, removePlace, walksThisWeek, weekStart } from './store.js';
 import { startWalk, resumeWalk, bindWalkMode, setWalkHooks } from './walkmode.js';
 
 // ---------- helpers ----------
@@ -55,7 +55,7 @@ function show(view) {
 }
 
 function route() {
-  if (!S.start) { show('welcome'); return; }
+  if (!S.start) { $('#welcomeHomeBtn').hidden = !S.home; show('welcome'); return; }
   const h = location.hash || '#/';
   if (h.startsWith('#/walk/')) { $('#backLink').href = lastList; openWalk(decodeURIComponent(h.slice(7))); }
   else if (h === '#/mine') { lastList = '#/mine'; show('mineView'); renderMine(); window.scrollTo(0, 0); }
@@ -740,6 +740,86 @@ function setPlacePin(lat, lon) {
   else placePin = pin(lat, lon, '🅿️', 'start').addTo(placeMap);
 }
 
+// ---------- start again ----------
+// Clears today's answers and goes back to the first screen. Your walks,
+// places and home are kept (Settings has the "clear everything" option).
+function startAgain() {
+  Object.assign(S, { start: null, mode: 'walk', drive: 20, length: 45, stop: 'none', party: { partner: false, kids: false, dog: false } });
+  saveSettings();
+  state.resultsKey = ''; state.results = null; state.stopCache = null; state.view = null;
+  closeSheets();
+  if (location.hash && location.hash !== '#/') location.hash = '#/';
+  else route();
+  window.scrollTo(0, 0);
+  toast('Fresh start. Your walks, places and home are kept.');
+}
+
+// ---------- suggest a change ----------
+const REPO = 'Meglajon/StretchYaLegs';
+const APP_VERSION = '4';
+const KIND_WORDS = { idea: '💡 Idea', change: '✏️ Change', problem: "🐞 Something's wrong" };
+let suggestKind = 'idea';
+const loadRequests = () => load('syl.requests', []);
+
+function suggestContext() {
+  const screen = !$('#walkView').hidden ? 'Walk page' : (!$('#mineView').hidden ? 'My walks' : (!$('#welcome').hidden ? 'Welcome' : 'Find a walk'));
+  const bits = [`Screen: ${screen}`];
+  if (!$('#walkView').hidden && state.view) bits.push(`Walk: ${state.view.walk.name}`);
+  bits.push(`Answers: ${S.mode === 'drive' ? `drive up to ${S.drive} min` : 'walk from the start'}, ${S.length} min walk, stop: ${S.stop}`);
+  bits.push(`App v${APP_VERSION}`, `Screen size ${window.innerWidth}×${window.innerHeight}`);
+  return bits;
+}
+
+function openSuggest() {
+  const onWalk = !$('#walkView').hidden, onMine = !$('#mineView').hidden;
+  $('#suggestArea').selectedIndex = onWalk ? 1 : (onMine ? 4 : 0);
+  $('#suggestContext').textContent = `We'll also add: ${suggestContext().join(' · ')}`;
+  renderSuggestKind();
+  renderSavedRequests();
+  openSheet('#suggestSheet');
+}
+
+function renderSuggestKind() {
+  $$('#suggestKind .chip').forEach((c) => c.setAttribute('aria-checked', String(c.dataset.kind === suggestKind)));
+}
+
+function requestText(r) {
+  return `${KIND_WORDS[r.kind]} (${r.area})\n\n${r.text}\n\n${r.context.join('\n')}`;
+}
+
+function requestURL(r) {
+  const title = `[${{ idea: 'Idea', change: 'Change', problem: 'Problem' }[r.kind]}] ${r.text.split('\n')[0].slice(0, 70)}`;
+  const body = `**What would you like?**\n${r.text}\n\n**Which bit of the app:** ${r.area}\n**Type:** ${KIND_WORDS[r.kind]}\n\n---\n_Sent from the app_\n${r.context.map((c) => `- ${c}`).join('\n')}`;
+  return `https://github.com/${REPO}/issues/new?${new URLSearchParams({ title, body, labels: 'change request' })}`;
+}
+
+function captureRequest() {
+  const text = $('#suggestText').value.trim();
+  if (text.length < 3) { toast('Write a few words first 🙂'); $('#suggestText').focus(); return null; }
+  const r = { id: uid('r'), at: Date.now(), kind: suggestKind, area: $('#suggestArea').value, text, context: suggestContext() };
+  save('syl.requests', [r, ...loadRequests()].slice(0, 30));
+  $('#suggestText').value = '';
+  renderSavedRequests();
+  return r;
+}
+
+async function shareRequest(r) {
+  const text = `Stretch Ya Legs suggestion\n${requestText(r)}`;
+  if (navigator.share) { try { await navigator.share({ title: 'Stretch Ya Legs suggestion', text }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into a message or email.'); } catch { toast("Couldn't copy it. It's saved below."); }
+}
+
+function renderSavedRequests() {
+  const list = loadRequests();
+  $('#suggestSaved').innerHTML = list.length ? `<h3>Saved on this phone</h3><ul class="saved-req">${list.slice(0, 10).map((r) => `
+    <li><span>${esc(r.text.length > 80 ? `${r.text.slice(0, 79)}…` : r.text)}</span>
+      <small>${esc(KIND_WORDS[r.kind])} · ${new Date(r.at).toLocaleDateString([], { day: 'numeric', month: 'short' })}</small>
+      <span class="acts"><a class="btn btn-ghost small-btn" href="${esc(requestURL(r))}" target="_blank" rel="noopener" aria-label="Send again">📨</a><button class="btn btn-ghost small-btn" data-share-req="${r.id}" aria-label="Share">📤</button><button class="btn btn-ghost small-btn" data-del-req="${r.id}" aria-label="Delete">✕</button></span>
+    </li>`).join('')}</ul>` : '';
+  $$('#suggestSaved [data-share-req]').forEach((b) => b.addEventListener('click', () => { const r = loadRequests().find((x) => x.id === b.dataset.shareReq); if (r) shareRequest(r); }));
+  $$('#suggestSaved [data-del-req]').forEach((b) => b.addEventListener('click', () => { save('syl.requests', loadRequests().filter((x) => x.id !== b.dataset.delReq)); renderSavedRequests(); }));
+}
+
 // ---------- home ----------
 function saveHome(p) {
   S.home = { lat: p.lat, lon: p.lon, name: p.name };
@@ -795,6 +875,19 @@ function bind() {
     copyLink();
   });
   $('#copyLinkBtn').addEventListener('click', copyLink);
+
+  // Start again & suggest a change
+  $$('[data-start-again]').forEach((b) => b.addEventListener('click', startAgain));
+  $('#welcomeHomeBtn').addEventListener('click', () => setStart(S.home, 'home'));
+  $$('[data-suggest]').forEach((b) => b.addEventListener('click', () => { closeSheets(); openSuggest(); }));
+  $$('#suggestKind .chip').forEach((c) => c.addEventListener('click', () => { suggestKind = c.dataset.kind; renderSuggestKind(); }));
+  $('#suggestSendBtn').addEventListener('click', () => {
+    const r = captureRequest();
+    if (!r) return;
+    window.open(requestURL(r), '_blank', 'noopener');
+    toast('Thanks! Press "Create" on GitHub to finish sending it.');
+  });
+  $('#suggestShareBtn').addEventListener('click', () => { const r = captureRequest(); if (r) shareRequest(r); });
   $$('.sheet').forEach((s) => s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) closeSheets(); }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
 

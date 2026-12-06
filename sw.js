@@ -1,6 +1,6 @@
 // Stretch Ya Legs service worker: keeps the app itself available offline.
 // Bump VERSION whenever app files change so phones pick up the new version.
-const VERSION = 'syl-v3';
+const VERSION = 'syl-v4';
 const SHELL = [
   './', 'index.html', 'css/styles.css',
   'js/app.js', 'js/weather.js', 'js/advice.js', 'js/discover.js', 'js/routing.js',

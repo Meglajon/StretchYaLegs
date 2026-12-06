@@ -54,6 +54,7 @@
       <div class="welcome-body">
         <h1>Let's find you a walk</h1>
         <p class="lead">Paths, parks and woods, from your door or a short drive away. We'll sort the route, the parking and what to take.</p>
+        <button class="btn btn-primary btn-big" id="welcomeHomeBtn" hidden><span aria-hidden="true">🏠</span> Start from home</button>
         <button class="btn btn-primary btn-big" id="useLocationBtn"><span aria-hidden="true">📍</span> Start from where I am</button>
         <p class="or"><span>or type a town or city</span></p>
         <form class="search" id="welcomeSearch" role="search">
@@ -68,7 +69,10 @@
     <!-- FIND A WALK -->
     <section id="findView" class="view" hidden>
       <div class="card ask">
-        <h1 class="ask-title">Where shall we walk?</h1>
+        <div class="ask-head">
+          <h1 class="ask-title">Where shall we walk?</h1>
+          <button class="link-btn start-again" data-start-again>↺ Start again</button>
+        </div>
 
         <div class="q">
           <span class="q-label">Starting from</span>
@@ -151,7 +155,10 @@
 
     <!-- ONE WALK -->
     <section id="walkView" class="view" hidden>
-      <a class="back" href="#/" id="backLink">‹ Back</a>
+      <div class="walk-nav">
+        <a class="back" href="#/" id="backLink">‹ Back</a>
+        <button class="link-btn start-again" data-start-again>↺ Start again</button>
+      </div>
       <div class="walk-head">
         <span class="tag" id="wvTag"></span>
         <h1 id="wvTitle"></h1>
@@ -226,6 +233,7 @@
     <footer class="credits" id="credits" hidden>
       <p>Routes by <a href="https://brouter.de/" target="_blank" rel="noopener">BRouter</a>. Places via <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>. Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
       <p>Routes come from map data. Follow signs, stick to rights of way, and close the gate. 🐑</p>
+      <p><button class="btn btn-ghost small-btn" data-suggest>💬 Suggest a change</button></p>
     </footer>
   </main>
 
@@ -304,6 +312,41 @@
     </div>
   </div>
 
+  <!-- Suggest a change -->
+  <div class="sheet" id="suggestSheet" hidden role="dialog" aria-modal="true" aria-labelledby="suggestTitle">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2 id="suggestTitle">Suggest a change</h2>
+        <button class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <h3>What's it about?</h3>
+      <div class="chips" id="suggestKind" role="radiogroup" aria-label="Type of suggestion">
+        <button class="chip" role="radio" data-kind="idea" aria-checked="true">💡 An idea</button>
+        <button class="chip" role="radio" data-kind="change" aria-checked="false">✏️ Change something</button>
+        <button class="chip" role="radio" data-kind="problem" aria-checked="false">🐞 Something's wrong</button>
+      </div>
+      <label class="field">Which bit of the app?
+        <select id="suggestArea">
+          <option>Finding a walk</option>
+          <option>A walk page (route, map, parking)</option>
+          <option>Café and pub stops</option>
+          <option>Walk mode</option>
+          <option>My walks and places</option>
+          <option>Weather and what to take</option>
+          <option>Something else</option>
+        </select>
+      </label>
+      <label class="field">What would you like?
+        <textarea id="suggestText" rows="4" maxlength="2000" placeholder="e.g. Let me pick a walk that ends at the pub"></textarea>
+      </label>
+      <p class="small muted" id="suggestContext"></p>
+      <button class="btn btn-primary full" id="suggestSendBtn">📨 Send it</button>
+      <button class="btn btn-ghost full" id="suggestShareBtn">📤 Share it another way</button>
+      <p class="small muted">"Send it" opens a GitHub form with your words filled in (you'll need a GitHub account). No account? Use "Share it another way" to message it instead.</p>
+      <div id="suggestSaved"></div>
+    </div>
+  </div>
+
   <!-- Settings -->
   <div class="sheet" id="settingsSheet" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="sheet-panel">
@@ -332,6 +375,9 @@
         <button role="radio" data-wind="mph">mph</button>
         <button role="radio" data-wind="kmh">km/h</button>
       </div>
+      <h3>Ideas and problems</h3>
+      <p class="small muted">Something you'd change, or something not working? Tell us.</p>
+      <button class="btn btn-ghost full" data-suggest>💬 Suggest a change</button>
       <h3>Your data</h3>
       <p class="small muted">Everything (your places, walks and history) is saved on this phone only.</p>
       <button class="btn btn-ghost full" id="resetBtn">Clear everything and start again</button>
