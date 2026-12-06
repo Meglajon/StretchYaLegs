@@ -25,11 +25,12 @@ function uvWord(uv) {
 }
 
 // Build everything the pack list and ideas need from the weather + choices.
-export function context(w, sum, party, length, units) {
+export function context(w, sum, party, length, units, opts = {}) {
   const win = w.hours.slice(0, Math.max(1, Math.ceil(length / 60) + 1)); // hours you'll actually be out
   const all = w.hours;
   const ctx = {
     w, sum, party, length, units,
+    drive: !!opts.drive, pathPct: opts.pathPct ?? null,
     season: seasonFor(w.month, w.lat),
     minFeels: Math.min(...win.map((h) => h.feels)),
     maxFeels: Math.max(...win.map((h) => h.feels)),
@@ -109,7 +110,7 @@ export function packList(c) {
     take.push({ id: 'dogwater', emoji: '🐕', name: 'Water and a bowl for the dog', why: c.warm ? 'Dogs overheat fast. Check pavements aren’t too hot for paws.' : 'Dogs get thirstier than we do.' });
     take.push({ id: 'poobags', emoji: '🛍️', name: 'Poo bags', why: 'Always one more than you think.' });
     take.push({ id: 'treats', emoji: '🦴', name: 'Lead and a few treats', why: 'Livestock or busy roads? Lead on.' });
-    if (c.wetNow || c.muddy) take.push({ id: 'towel', emoji: '🧺', name: 'Old towel by the door', why: 'For muddy paws when you get back.' });
+    if (c.wetNow || c.muddy) take.push({ id: 'towel', emoji: '🧺', name: c.drive ? 'Old towel in the car' : 'Old towel by the door', why: c.drive ? 'Muddy dog + clean car = towel.' : 'For muddy paws when you get back.' });
   }
   if (kids) {
     take.push({ id: 'kidsnacks', emoji: '🍎', name: 'Snacks for the kids', why: 'A snack stop keeps little legs going. Bribery works.' });
@@ -126,7 +127,12 @@ export function packList(c) {
   if (c.dark || c.darkSoon) {
     take.push({ id: 'torch', emoji: '🔦', name: 'A torch (or phone torch)', why: c.dark ? "It's dark — stick to lit paths." : `It gets dark at ${clock(c.w.sunset)}.` });
   }
-  take.push({ id: 'money', emoji: '💳', name: 'Card or a bit of cash', why: 'For a coffee, an ice cream or a cheeky pub stop.' });
+  take.push({ id: 'money', emoji: '💳', name: 'Card or a bit of cash', why: c.drive ? 'For parking, plus a coffee or a cheeky pub stop.' : 'For a coffee, an ice cream or a cheeky pub stop.' });
+  if (c.drive) {
+    take.push({ id: 'parking', emoji: '🅿️', name: 'Parking app or coins', why: 'Lots of country car parks are pay-and-display.' });
+    take.push({ id: 'bootbag', emoji: '👟', name: 'Spare shoes and a bag in the car', why: 'So muddy boots stay in the boot.' });
+    take.push({ id: 'offline', emoji: '📶', name: 'Screenshot the route map', why: 'Phone signal can be patchy out in the countryside.' });
+  }
   if (c.season === 'spring' || c.season === 'summer') {
     take.push({ id: 'hayfever', emoji: '🤧', name: 'Hay fever tablets (if you need them)', why: 'Pollen can be high this time of year.' });
   }
@@ -165,6 +171,7 @@ export function funIdeas(c) {
 
   if (c.hour >= 11 && c.hour <= 14) add(7, { id: 'lunch', emoji: '🥪', title: 'Lunch on a bench', text: 'Grab a sandwich or pasty from a bakery and eat it somewhere with a view. Cheaper than a café, and way nicer than your desk.' });
   if (c.sunday && c.hour >= 11 && c.hour <= 16) add(8, { id: 'roast', emoji: '🍖', tag: "It's Sunday", title: 'Walk off (or walk to) a Sunday roast', text: 'Lots of pubs do a roast. Walk there, or walk after — either way you\'ve earned it.' });
+  else if (c.drive) add(6, { id: 'pubhome', emoji: '🍺', title: 'Pub on the way home', text: 'Country pubs near walks usually welcome muddy boots and dogs. Check before you go in.' });
   else if (c.hour >= 16 || c.weekend) add(5, { id: 'pub', emoji: '🍺', title: 'Finish at the pub', text: 'A walk that ends at a pub is still a walk. Plenty welcome dogs and muddy boots.' });
 
   if (c.warm && c.dry) add(7, { id: 'icecream', emoji: '🍦', title: 'Ice cream stop', text: 'Is it even a summer walk without one?' });
@@ -200,48 +207,3 @@ export function funIdeas(c) {
   const jitter = (s) => { let h = seed; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 1000; return h / 1000; };
   return ideas.sort((a, b) => (b.weight + jitter(b.id)) - (a.weight + jitter(a.id)));
 }
-
-// ---------- A simple suggested route ----------
-export function suggestRoute(c, stops) {
-  const half = c.length / 2;
-  const inReach = stops.filter((s) => s.mins <= half);
-  const greens = inReach.filter((s) => (s.kind === 'green' || s.kind === 'view') && s.mins >= half * 0.3);
-
-  const wantPub = c.hour >= 16 || (c.sunday && c.hour >= 11);
-  const wantIce = c.warm && c.dry;
-  const wantLunch = c.hour >= 11 && c.hour <= 14;
-  const treatKinds = wantIce ? ['icecream', 'coffee'] : wantPub ? ['pub', 'coffee'] : wantLunch ? ['bite', 'coffee'] : ['coffee', 'bite'];
-  const treats = inReach.filter((s) => treatKinds.includes(s.kind));
-  const treatWord = (s) => ({ coffee: c.cold ? 'hot chocolate' : 'coffee', pub: 'drink', bite: 'bite to eat', icecream: 'ice cream' }[s.kind] || 'treat');
-
-  // Prefer a green space roughly 40% of the walk away, with a treat stop near it.
-  if (greens.length) {
-    const target = half * 0.8;
-    const g = [...greens].sort((a, b) => Math.abs(a.mins - target) - Math.abs(b.mins - target) || (b.big - a.big))[0];
-    let t = null;
-    if (treats.length) {
-      t = [...treats].sort((a, b) => (a.dist + dist(a, g)) - (b.dist + dist(b, g)))[0];
-      if (walk(t, g) > half * 0.7) t = null;
-    }
-    const steps = [{ emoji: '🏠', text: 'Start from here' }];
-    steps.push({ emoji: '🌳', text: `Walk to ${g.name}`, sub: `About ${g.mins} min · have a wander round` , place: g });
-    if (t) steps.push({ emoji: treatEmoji(t), text: `Stop at ${t.name} for a ${treatWord(t)}`, sub: `${t.label} · ${walk(t, g)} min from ${short(g.name)}`, place: t });
-    steps.push({ emoji: '🏁', text: 'Wander home', sub: `Roughly ${c.length} minutes all in` });
-    return steps;
-  }
-  if (treats.length) {
-    const target = half * 0.7;
-    const t = [...treats].sort((a, b) => Math.abs(a.mins - target) - Math.abs(b.mins - target))[0];
-    return [
-      { emoji: '🏠', text: 'Start from here' },
-      { emoji: treatEmoji(t), text: `Walk to ${t.name} for a ${treatWord(t)}`, sub: `${t.label} · about ${t.mins} min away`, place: t },
-      { emoji: '🏁', text: 'Take a different way home', sub: `Roughly ${c.length} minutes all in` },
-    ];
-  }
-  return null;
-}
-
-const treatEmoji = (s) => ({ coffee: '☕', pub: '🍺', bite: '🥪', icecream: '🍦' }[s.kind] || '☕');
-const dist = (a, b) => Math.hypot((a.lat - b.lat) * 111000, (a.lon - b.lon) * 111000 * Math.cos(a.lat * Math.PI / 180));
-const walk = (a, b) => Math.max(1, Math.round(dist(a, b) * 1.3 / 80));
-const short = (n) => (n.length > 22 ? 'there' : n);

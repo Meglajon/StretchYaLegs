@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Stretch Ya Legs</title>
-  <meta name="description" content="Fresh air, made easy. Check the next 3 hours of weather, see what to take, and find a coffee, pub or park for a 30–60 minute walk.">
+  <meta name="description" content="Fresh air, made easy. Find a 30–60 minute walk from your door or a short drive away, on paths not pavements.">
   <meta name="theme-color" content="#2E7D4F">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
@@ -12,31 +12,28 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Stretch">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta property="og:title" content="Stretch Ya Legs">
-  <meta property="og:description" content="Fresh air, made easy. A little walk planner for normal people.">
+  <meta property="og:description" content="Fresh air, made easy. A little walk finder for normal people.">
   <meta property="og:image" content="assets/icon-512.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./" aria-label="Stretch Ya Legs home">
+    <a class="brand" href="#/" aria-label="Stretch Ya Legs home">
       <img src="assets/logo.svg" alt="" width="36" height="36">
       <span class="wordmark">Stretch <em>Ya</em> Legs</span>
     </a>
-    <button class="place-btn" id="placeBtn" hidden>
-      <span aria-hidden="true">📍</span> <span id="placeName">Somewhere</span>
-    </button>
     <button class="icon-btn" id="settingsBtn" aria-label="Settings">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5.1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.5L6.5 11l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.6Z"/></svg>
     </button>
   </header>
 
   <main id="app">
-    <!-- First visit: ask where we are -->
+    <!-- First visit -->
     <section id="welcome" class="welcome" hidden>
       <div class="hero-art" aria-hidden="true">
         <svg viewBox="0 0 360 200" preserveAspectRatio="xMidYMax slice">
@@ -50,51 +47,109 @@
         </svg>
       </div>
       <div class="welcome-body">
-        <h1>Fancy a breath of fresh air?</h1>
-        <p class="lead">We'll check the weather for the next few hours, tell you what to take, and find a nice spot for a coffee on the way.</p>
-        <button class="btn btn-primary btn-big" id="useLocationBtn">
-          <span aria-hidden="true">📍</span> Use my location
-        </button>
+        <h1>Let's find you a walk</h1>
+        <p class="lead">Paths, parks and woods, from your door or a short drive away. We'll sort the route, the parking and what to take.</p>
+        <button class="btn btn-primary btn-big" id="useLocationBtn"><span aria-hidden="true">📍</span> Start from where I am</button>
         <p class="or"><span>or type a town or city</span></p>
         <form class="search" id="welcomeSearch" role="search">
           <input type="search" id="welcomeSearchInput" placeholder="e.g. Harrogate" autocomplete="off" aria-label="Town or place">
           <button class="btn btn-ghost" type="submit">Search</button>
         </form>
         <ul class="search-results" id="welcomeResults"></ul>
-        <p class="small muted">Your location stays on your phone. We only use it to look up weather and nearby places.</p>
+        <p class="small muted">Your location stays on your phone. It's only used to find walks and weather.</p>
       </div>
     </section>
 
-    <!-- Main plan -->
-    <div id="plan" hidden>
-      <section class="card verdict" id="verdict" aria-live="polite">
-        <div class="skeleton">Checking the sky…</div>
-      </section>
+    <!-- FIND A WALK -->
+    <section id="findView" class="view" hidden>
+      <div class="card ask">
+        <h1 class="ask-title">Where shall we walk?</h1>
 
-      <section class="hours" id="hours" aria-label="Weather for the next 3 hours"></section>
-
-      <section class="card setup" aria-labelledby="setupTitle">
-        <h2 id="setupTitle">Who's coming?</h2>
-        <div class="chips" id="partyChips" role="group" aria-label="Who's coming">
-          <button class="chip" data-party="partner" aria-pressed="false"><span aria-hidden="true">💑</span> Partner or friend</button>
-          <button class="chip" data-party="kids" aria-pressed="false"><span aria-hidden="true">🧒</span> Kids</button>
-          <button class="chip" data-party="dog" aria-pressed="false"><span aria-hidden="true">🐕</span> The dog</button>
+        <div class="q">
+          <span class="q-label">Starting from</span>
+          <button class="place-btn" id="startBtn"><span aria-hidden="true">📍</span> <span id="startName">…</span> <span class="caret" aria-hidden="true">▾</span></button>
         </div>
-        <h2>How long have you got?</h2>
-        <div class="segmented" id="lengthSeg" role="radiogroup" aria-label="Walk length">
-          <button role="radio" data-len="30" aria-checked="false">30 min</button>
-          <button role="radio" data-len="45" aria-checked="false">45 min</button>
-          <button role="radio" data-len="60" aria-checked="false">1 hour</button>
-        </div>
-      </section>
 
-      <section class="card adventure" id="adventure" aria-labelledby="advTitle">
-        <h2 id="advTitle">Today's little adventure</h2>
-        <div id="advBody"><p class="muted">Looking for somewhere nice nearby…</p></div>
-        <button class="btn btn-primary btn-big" id="startWalkBtn">
-          <span aria-hidden="true">👟</span> I'm heading out
-        </button>
-        <p class="small muted center" id="turnBackNote"></p>
+        <div class="q">
+          <span class="q-label">Getting there</span>
+          <div class="segmented" id="modeSeg" role="radiogroup" aria-label="Getting there">
+            <button role="radio" data-mode="walk">🚶 From my door</button>
+            <button role="radio" data-mode="drive">🚗 Happy to drive</button>
+          </div>
+        </div>
+
+        <div class="q" id="driveQ">
+          <span class="q-label">How far will you drive?</span>
+          <div class="segmented" id="driveSeg" role="radiogroup" aria-label="Drive time">
+            <button role="radio" data-drive="10">10 min</button>
+            <button role="radio" data-drive="20">20 min</button>
+            <button role="radio" data-drive="30">30 min</button>
+            <button role="radio" data-drive="45">45 min</button>
+          </div>
+        </div>
+
+        <div class="q">
+          <span class="q-label">How long a walk?</span>
+          <div class="segmented" id="lengthSeg" role="radiogroup" aria-label="Walk length">
+            <button role="radio" data-len="30">30 min</button>
+            <button role="radio" data-len="45">45 min</button>
+            <button role="radio" data-len="60">1 hour</button>
+            <button role="radio" data-len="90">1½ hrs</button>
+          </div>
+        </div>
+
+        <div class="q">
+          <span class="q-label">Who's coming?</span>
+          <div class="chips" id="partyChips" role="group" aria-label="Who's coming">
+            <button class="chip" data-party="partner" aria-pressed="false">💑 Partner/friend</button>
+            <button class="chip" data-party="kids" aria-pressed="false">🧒 Kids</button>
+            <button class="chip" data-party="dog" aria-pressed="false">🐕 Dog</button>
+          </div>
+        </div>
+      </div>
+
+      <button class="weather-strip" id="weatherStrip" aria-expanded="false" aria-controls="hours">
+        <span class="ws-icon" id="wsIcon" aria-hidden="true">⛅</span>
+        <span class="ws-text"><strong id="wsMain">Checking the sky…</strong><small id="wsSub"></small></span>
+        <span class="caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="hours" id="hours" hidden></div>
+
+      <div class="results-head">
+        <h2 id="resultsTitle">Walks for you</h2>
+        <span class="muted small" id="resultsNote"></span>
+      </div>
+      <ul class="walk-list" id="walkList"></ul>
+
+      <section class="card week" aria-labelledby="weekTitle">
+        <h2 id="weekTitle">Your week</h2>
+        <div class="week-dots" id="weekDots"></div>
+        <p class="muted small" id="weekNote"></p>
+      </section>
+    </section>
+
+    <!-- ONE WALK -->
+    <section id="walkView" class="view" hidden>
+      <a class="back" href="#/" id="backLink">‹ Back</a>
+      <div class="walk-head">
+        <span class="tag" id="wvTag"></span>
+        <h1 id="wvTitle"></h1>
+        <div class="facts" id="wvFacts"></div>
+      </div>
+      <div class="map-wrap">
+        <div class="map" id="wvMap" aria-label="Map of the walk"></div>
+        <div class="map-msg" id="wvMapMsg">Planning a route on paths…</div>
+      </div>
+      <p class="small muted map-key">Green line = your route (arrows show the way round). Red dashes on the map are footpaths.</p>
+
+      <div class="actions" id="wvActions"></div>
+
+      <section class="card" id="wvParking" hidden></section>
+
+      <section class="card wv-weather" aria-labelledby="wvWeatherTitle">
+        <h2 id="wvWeatherTitle">Weather there</h2>
+        <p class="v-line" id="wvWeatherLine">Checking…</p>
+        <div class="hours" id="wvHours"></div>
       </section>
 
       <section class="card pack" aria-labelledby="packTitle">
@@ -102,7 +157,7 @@
           <h2 id="packTitle">What to take</h2>
           <span class="pill" id="packCount"></span>
         </div>
-        <p class="muted small" id="packIntro"></p>
+        <p class="muted small">Nothing fancy, just the bits that make it nicer. Tap to tick off.</p>
         <div id="packList"></div>
       </section>
 
@@ -114,46 +169,98 @@
         <div class="ideas" id="ideas"></div>
       </section>
 
-      <section class="card stops" id="stops" aria-labelledby="stopsTitle">
-        <h2 id="stopsTitle">Places to stop nearby</h2>
+      <section class="card stops" aria-labelledby="stopsTitle">
+        <h2 id="stopsTitle">Coffee, pub or a bite?</h2>
         <p class="muted small" id="stopsIntro"></p>
-        <div class="chips chips-scroll" id="stopFilters" role="group" aria-label="Filter places">
-          <button class="chip" data-filter="all" aria-pressed="true">All</button>
-          <button class="chip" data-filter="coffee" aria-pressed="false">☕ Coffee</button>
-          <button class="chip" data-filter="pub" aria-pressed="false">🍺 Pubs</button>
-          <button class="chip" data-filter="bite" aria-pressed="false">🥪 Cheap bites</button>
-          <button class="chip" data-filter="green" aria-pressed="false">🌳 Green spaces</button>
-        </div>
         <ul class="stop-list" id="stopList"></ul>
-        <button class="btn btn-ghost full" id="moreStopsBtn" hidden>Show more</button>
+      </section>
+    </section>
+
+    <!-- MY WALKS -->
+    <section id="mineView" class="view" hidden>
+      <h1 class="page-title">My walks &amp; places</h1>
+
+      <section class="card">
+        <div class="card-head"><h2>My walks</h2></div>
+        <p class="muted small">Walks you've saved, imported or recorded.</p>
+        <ul class="walk-list compact" id="myWalkList"></ul>
+        <div class="btn-row">
+          <label class="btn btn-ghost" for="gpxInput" tabindex="0"><span aria-hidden="true">📂</span> Import GPX</label>
+          <input type="file" id="gpxInput" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+          <button class="btn btn-ghost" id="recordBtn"><span aria-hidden="true">⏺️</span> Record a walk</button>
+        </div>
+        <p class="small muted">GPX files come from apps like OS Maps, AllTrails, Komoot or Strava. Look for "Export" or "Download GPX".</p>
       </section>
 
-      <section class="card week" aria-labelledby="weekTitle">
-        <h2 id="weekTitle">Your week</h2>
-        <div class="week-dots" id="weekDots"></div>
-        <p class="muted small" id="weekNote"></p>
+      <section class="card">
+        <div class="card-head"><h2>My places</h2></div>
+        <p class="muted small">Car parks and spots you like to walk from. They show up first when you pick "Happy to drive".</p>
+        <ul class="walk-list compact" id="myPlaceList"></ul>
+        <button class="btn btn-primary full" id="addPlaceBtn"><span aria-hidden="true">＋</span> Add a place</button>
       </section>
+    </section>
 
-      <footer class="credits">
-        <p>Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Places © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> — always check opening times before you go.</p>
-        <p>Made to get you outside. Be safe, be kind, close the gate. 🐑</p>
-      </footer>
-    </div>
+    <footer class="credits" id="credits" hidden>
+      <p>Routes by <a href="https://brouter.de/" target="_blank" rel="noopener">BRouter</a>. Places via <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>. Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
+      <p>Routes come from map data. Follow signs, stick to rights of way, and close the gate. 🐑</p>
+    </footer>
   </main>
 
-  <!-- Change place -->
-  <div class="sheet" id="placeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="placeSheetTitle">
+  <nav class="tabbar" id="tabbar" hidden aria-label="Main">
+    <a href="#/" data-tab="find"><span aria-hidden="true">🥾</span>Find a walk</a>
+    <a href="#/mine" data-tab="mine"><span aria-hidden="true">⭐</span>My walks</a>
+  </nav>
+
+  <!-- Choose where to start -->
+  <div class="sheet" id="startSheet" hidden role="dialog" aria-modal="true" aria-labelledby="startSheetTitle">
     <div class="sheet-panel">
       <div class="sheet-head">
-        <h2 id="placeSheetTitle">Where are you walking?</h2>
+        <h2 id="startSheetTitle">Where are you starting from?</h2>
         <button class="icon-btn" data-close aria-label="Close">✕</button>
       </div>
-      <button class="btn btn-primary full" id="sheetLocationBtn"><span aria-hidden="true">📍</span> Use my location</button>
+      <button class="btn btn-primary full" id="sheetLocationBtn"><span aria-hidden="true">📍</span> Where I am now</button>
       <form class="search" id="sheetSearch" role="search">
         <input type="search" id="sheetSearchInput" placeholder="Town or place" autocomplete="off" aria-label="Town or place">
         <button class="btn btn-ghost" type="submit">Search</button>
       </form>
       <ul class="search-results" id="sheetResults"></ul>
+      <div id="sheetPlaces"></div>
+    </div>
+  </div>
+
+  <!-- Add a place -->
+  <div class="sheet" id="placeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="placeSheetTitle">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2 id="placeSheetTitle">Add a place</h2>
+        <button class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <p class="small muted">Tap the map to drop a pin on the car park or starting spot.</p>
+      <div class="map small-map" id="placeMap"></div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="placeHereBtn"><span aria-hidden="true">📍</span> I'm here now</button>
+      </div>
+      <form class="search" id="placeSearch" role="search">
+        <input type="search" id="placeSearchInput" placeholder="Search to move the map" autocomplete="off" aria-label="Search for a place">
+        <button class="btn btn-ghost" type="submit">Go</button>
+      </form>
+      <ul class="search-results" id="placeResults"></ul>
+      <label class="field">Name<input type="text" id="placeName" placeholder="e.g. Swinsty Reservoir car park" maxlength="60"></label>
+      <label class="field">Notes <span class="muted">(optional)</span><input type="text" id="placeNote" placeholder="e.g. Free, fills up by 10am at weekends" maxlength="120"></label>
+      <button class="btn btn-primary full" id="savePlaceBtn">Save place</button>
+    </div>
+  </div>
+
+  <!-- Name a walk -->
+  <div class="sheet" id="nameSheet" hidden role="dialog" aria-modal="true" aria-labelledby="nameSheetTitle">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2 id="nameSheetTitle">Save this walk</h2>
+        <button class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <label class="field">Name<input type="text" id="walkName" maxlength="60"></label>
+      <label class="field">Notes <span class="muted">(optional)</span><input type="text" id="walkNote" placeholder="e.g. Muddy after rain, great café at the end" maxlength="140"></label>
+      <button class="btn btn-primary full" id="saveWalkBtn">Save to My walks</button>
     </div>
   </div>
 
@@ -163,6 +270,11 @@
       <div class="sheet-head">
         <h2 id="settingsTitle">Settings</h2>
         <button class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <h3>Distance</h3>
+      <div class="segmented" id="distSeg" role="radiogroup" aria-label="Distance units">
+        <button role="radio" data-dist="mi">Miles</button>
+        <button role="radio" data-dist="km">Kilometres</button>
       </div>
       <h3>Temperature</h3>
       <div class="segmented" id="tempSeg" role="radiogroup" aria-label="Temperature units">
@@ -175,29 +287,26 @@
         <button role="radio" data-wind="kmh">km/h</button>
       </div>
       <h3>Your data</h3>
-      <p class="small muted">Everything (your place, your walks) is saved on this phone only.</p>
+      <p class="small muted">Everything (your places, walks and history) is saved on this phone only.</p>
       <button class="btn btn-ghost full" id="resetBtn">Clear everything and start again</button>
       <p class="small muted center about">Stretch Ya Legs · Fresh air, made easy.</p>
     </div>
   </div>
 
-  <!-- Walk timer -->
-  <div class="walk" id="walk" hidden role="dialog" aria-modal="true" aria-labelledby="walkTitle">
-    <div class="walk-inner">
-      <p class="walk-kicker" id="walkKicker">Off you go!</p>
-      <div class="ring">
-        <svg viewBox="0 0 200 200" aria-hidden="true">
-          <circle cx="100" cy="100" r="88" class="ring-bg"/>
-          <circle cx="100" cy="100" r="88" class="ring-fg" id="ringFg"/>
-          <circle cx="12" cy="100" r="7" class="ring-half"/>
-        </svg>
-        <div class="ring-text">
-          <span class="ring-time" id="walkTime">0:00</span>
-          <span class="ring-sub" id="walkSub">of 45 min</span>
-        </div>
-      </div>
-      <h2 id="walkTitle" class="walk-msg">Turn back at <span id="walkTurn">–</span></h2>
-      <p class="walk-tip" id="walkTip"></p>
+  <!-- Walk mode -->
+  <div class="walk" id="walk" hidden role="dialog" aria-modal="true" aria-labelledby="walkMsg">
+    <div class="walk-top">
+      <div class="walk-time"><span id="walkTime">0:00</span> <small id="walkSub">of 45 min</small></div>
+      <div class="walk-msg" id="walkMsg">Off you go!</div>
+      <div class="walk-bar"><div class="walk-bar-fill" id="walkBar"></div><div class="walk-bar-half"></div></div>
+    </div>
+    <div class="walk-map" id="walkMap"></div>
+    <div class="walk-noroute" id="walkNoRoute">
+      <div class="big-emoji" aria-hidden="true">🌿</div>
+      <p id="walkTip">Enjoy it.</p>
+    </div>
+    <div class="walk-bottom">
+      <p class="walk-gps small" id="walkGps"></p>
       <button class="btn btn-sun btn-big" id="finishWalkBtn">I'm back!</button>
       <button class="link-btn light" id="cancelWalkBtn">Cancel walk</button>
     </div>
@@ -209,12 +318,14 @@
       <div class="confetti" aria-hidden="true">🎉</div>
       <h2 id="doneTitle" class="done-title">Nice one!</h2>
       <p class="done-text" id="doneText"></p>
+      <button class="btn btn-ghost btn-big" id="saveRecordedBtn" hidden>⭐ Save this route to My walks</button>
       <button class="btn btn-sun btn-big" id="doneBtn">Back to the app</button>
     </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script type="module" src="js/app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {

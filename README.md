@@ -6,12 +6,21 @@
 
 ## What it does
 
-- **Should I go now?** Gives the weather for your spot for the next 3 hours in plain English, picks the best hour, and warns you about rain, wind and when it gets dark.
-- **What to take.** A short, tickable list based on the weather, the season and who's coming (partner, kids, the dog). Every item says why you need it, e.g. water and a bowl for the dog, sun cream, a flask, a torch.
-- **Make it more fun.** Ideas that change with the season and the moment: the Merlin bird song app, binoculars, a Sunday roast, conker hunts, catching the sunset, blackberry picking, geocaching for kids.
-- **Places to stop.** Cafés, pubs, cheap bites (bakeries, takeaways), parks and viewpoints within half your walk time, with walking directions.
-- **Today's little adventure.** A suggested route, e.g. "walk to the park, stop for a hot chocolate, wander home".
-- **Walk timer.** Tells you when to turn back, then celebrates when you're home and tracks your week.
+**The walk comes first.** You answer a few quick questions:
+
+1. **Starting from:** where you are, a town, or one of your saved places
+2. **Getting there:** from your door, or happy to drive (10, 20, 30 or 45 minutes)
+3. **How long a walk:** 30 min, 45 min, 1 hour or 1½ hours
+4. **Who's coming:** partner/friend, kids, the dog
+
+Then you get:
+
+- **Walks for you.** Real places nearby: woods, nature reserves, country parks, reservoirs, beaches and parks, with drive or walk times. Your own saved walks and places come first.
+- **A proper route on paths.** Each walk gets a loop planned on footpaths, tracks and parks, not along the road. It shows on a map with arrows and says how much of it is off-road, how long it is, and how much climbing there is. "Different route" gives you another version.
+- **Parking.** If you're driving, it finds the nearest car park and links to driving directions.
+- **Walk mode.** The route on a map with you on it, a timer, and a halfway nudge. It can record where you went.
+- **My walks and places.** Save any walk, import GPX files (from OS Maps, AllTrails, Komoot, Strava), record your own, and save favourite car parks and starting spots. You can also export any route as GPX.
+- **Supporting info.** The weather at the walk for the next 3 hours, what to take (seasonal and depending on who's coming, e.g. water for the dog, parking coins, a flask), fun ideas (Merlin bird app, binoculars, a pub on the way home), and cafés and pubs near the start.
 
 The app works on any phone browser and can be added to the home screen like a normal app. It saves everything on the phone only: there are no accounts and no tracking.
 
@@ -28,25 +37,32 @@ It's plain HTML, CSS and JavaScript, with no build step, so it can be hosted str
 |---|---|
 | `index.html` | The page layout |
 | `css/styles.css` | All the styling (brand colours at the top) |
-| `js/app.js` | Wires everything together: screens, settings, walk timer |
+| `js/app.js` | Wires everything together: the screens, questions, walk page, My walks |
+| `js/discover.js` | Finds walk areas, car parks, cafés and pubs; town search |
+| `js/routing.js` | Plans loops on footpaths (BRouter) and tidies them |
+| `js/walkmode.js` | Walk mode: live map, timer, recording |
+| `js/map.js` | Map drawing (Leaflet) |
+| `js/geo.js` | Distances, GPX import/export |
+| `js/store.js` | Saves settings, walks and places on the phone |
 | `js/weather.js` | Gets the weather and turns it into plain English |
-| `js/advice.js` | Seasons, the packing list, fun ideas, suggested route |
-| `js/places.js` | Town search and nearby cafés/pubs/parks |
+| `js/advice.js` | Seasons, the packing list, fun ideas |
 | `sw.js`, `manifest.webmanifest` | Lets it install on a phone and open offline |
 | `BRAND.md` | Brand guide: name, voice, logo, colours, fonts |
 
 **Free data sources (no API keys):**
 - Weather: [Open-Meteo](https://open-meteo.com/)
 - Town search: Open-Meteo Geocoding
-- Place names and nearby stops: [OpenStreetMap](https://www.openstreetmap.org/copyright) via Nominatim, Overpass and Photon
+- Walk areas, car parks, cafés and pubs: [OpenStreetMap](https://www.openstreetmap.org/copyright) via [Photon](https://photon.komoot.io/)
+- Walking routes on paths: [BRouter](https://brouter.de/) (hiking profile), with the OSM foot router as a backup
+- Map: OpenStreetMap tiles via [Leaflet](https://leafletjs.com/)
 
 ## Run it on your computer
 
 ```powershell
-python -m http.server 5173
+python .claude/serve.py 5174
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5174.
 
 ## Updating the live app
 
