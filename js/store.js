@@ -19,7 +19,10 @@ const DEFAULTS = {
   length: 45,
   mode: 'walk',     // 'walk' = from the door, 'drive' = happy to drive
   drive: 20,        // minutes
-  start: null,      // { lat, lon, name }
+  start: null,      // { lat, lon, name, kind: 'home' | 'here' | 'town' | 'place' }
+  home: null,       // { lat, lon, name }
+  stop: 'none',     // 'none' | 'coffee' | 'pub' | 'either'
+  homeAsked: false, // we've offered to save home once
 };
 
 // Older versions stored the start as `place`.

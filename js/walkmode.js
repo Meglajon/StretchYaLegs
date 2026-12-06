@@ -96,7 +96,7 @@ function tick() {
   const halfAt = timeStr(a.start + a.length * 30000);
   const msg = $('#walkMsg');
   if (secs >= total) {
-    msg.textContent = "That's your time! Head home whenever you're ready.";
+    msg.textContent = "That's your time! Head back whenever you're ready.";
   } else if (secs >= total / 2) {
     msg.textContent = a.route && a.loop ? "You're about halfway round 🔄" : 'Halfway! Time to turn back 🔄';
     if (!a.buzzed) { a.buzzed = true; save('syl.activeWalk', a); try { navigator.vibrate?.([200, 100, 200]); } catch { /* ignore */ } }

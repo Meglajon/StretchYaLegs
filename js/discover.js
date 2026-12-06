@@ -192,7 +192,7 @@ function classify(key, value) {
 }
 
 export async function nearbyStops(pt, radiusKm = 1.5) {
-  const key = `syl.stops.${pt.lat.toFixed(3)},${pt.lon.toFixed(3)}`;
+  const key = `syl.stops.${pt.lat.toFixed(3)},${pt.lon.toFixed(3)},${radiusKm}`;
   try {
     const cached = JSON.parse(sessionStorage.getItem(key) || 'null');
     if (cached && Date.now() - cached.at < 6 * 3600 * 1000) return cached.items;
@@ -211,11 +211,36 @@ export async function nearbyStops(pt, radiusKm = 1.5) {
     seen.add(c[0] + p.name);
     const [lon, lat] = f.geometry.coordinates;
     const d = distKm(pt, { lat, lon });
-    items.push({ kind: c[0], label: c[1], name: p.name, lat, lon, distKm: d, mins: Math.max(1, Math.round((d * 1.3) / 0.08)) });
+    items.push({ kind: c[0], label: c[1], name: p.name, lat, lon, distKm: d, mins: Math.max(1, Math.round((d * 1.3) / 0.08)), osmType: p.osm_type, osmId: p.osm_id, area: p.district || p.city || p.locality || '' });
   }
   items.sort((a, b) => a.distKm - b.distKm);
   if (items.length) try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), items })); } catch { /* full */ }
   return items;
+}
+
+// Website, opening hours and dog rules straight from OpenStreetMap.
+export async function stopDetails(s) {
+  const type = { N: 'node', W: 'way', R: 'relation' }[s.osmType];
+  if (!type || !s.osmId) return {};
+  const key = `syl.osm.${s.osmType}${s.osmId}`;
+  try { const c = JSON.parse(sessionStorage.getItem(key) || 'null'); if (c) return c; } catch { /* ignore */ }
+  try {
+    const res = await fetch(`https://api.openstreetmap.org/api/0.6/${type}/${s.osmId}.json`);
+    if (!res.ok) return {};
+    const t = (await res.json()).elements?.[0]?.tags || {};
+    let website = t.website || t['contact:website'] || t.url || '';
+    if (website && !/^https?:\/\//i.test(website)) website = `https://${website}`;
+    if (website && !/^https?:\/\/[^\s]+$/i.test(website)) website = '';
+    const out = {
+      website,
+      hours: t.opening_hours || '',
+      dog: t.dog || '',
+      outdoor: t.outdoor_seating || '',
+      food: t.food || (t.cuisine ? 'yes' : ''),
+    };
+    try { sessionStorage.setItem(key, JSON.stringify(out)); } catch { /* full */ }
+    return out;
+  } catch { return {}; }
 }
 
 export const driveLink = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=driving`;

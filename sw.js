@@ -1,11 +1,11 @@
 // Stretch Ya Legs service worker: keeps the app itself available offline.
 // Bump VERSION whenever app files change so phones pick up the new version.
-const VERSION = 'syl-v2';
+const VERSION = 'syl-v3';
 const SHELL = [
   './', 'index.html', 'css/styles.css',
   'js/app.js', 'js/weather.js', 'js/advice.js', 'js/discover.js', 'js/routing.js',
-  'js/geo.js', 'js/map.js', 'js/store.js', 'js/walkmode.js',
-  'manifest.webmanifest', 'assets/logo.svg', 'assets/icon-192.png', 'assets/icon-512.png',
+  'js/geo.js', 'js/map.js', 'js/store.js', 'js/walkmode.js', 'js/hours.js',
+  'manifest.webmanifest', 'assets/logo.svg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/share-qr.svg',
 ];
 
 self.addEventListener('install', (e) => {

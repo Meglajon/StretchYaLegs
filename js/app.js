@@ -1,5 +1,6 @@
 import { fetchWeather, summarise, describe, fmtTemp, fmtWind } from './weather.js';
-import { searchPlaces, nameForSpot, getPosition, findWalks, findParking, nearbyStops, sizeWord, driveKmFor, driveMinsFor, driveLink, walkLink, KINDS } from './discover.js';
+import { searchPlaces, nameForSpot, getPosition, findWalks, findParking, nearbyStops, stopDetails, sizeWord, driveKmFor, driveMinsFor, driveLink, walkLink, KINDS } from './discover.js';
+import { hoursWords } from './hours.js';
 import { buildLoop, pathWords } from './routing.js';
 import { context, packList, funIdeas, SEASON_TEXT } from './advice.js';
 import { distKm, kmForMins, minsForKm, pathKm, thin, parseGPX, toGPX, download } from './geo.js';
@@ -19,6 +20,12 @@ function toast(msg) {
   t.textContent = msg; t.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, 3800);
+}
+
+const APP_URL = 'https://meglajon.github.io/StretchYaLegs/';
+async function copyLink() {
+  try { await navigator.clipboard.writeText(APP_URL); toast('Link copied. Paste it in a message 👍'); }
+  catch { toast(`Copy this link: ${APP_URL}`); }
 }
 
 // ---------- state ----------
@@ -62,7 +69,7 @@ async function useMyLocation(btn) {
   try {
     const pos = await getPosition();
     const name = await nameForSpot(pos.lat, pos.lon);
-    setStart({ ...pos, name });
+    setStart({ ...pos, name }, 'here');
   } catch (e) {
     toast(e && e.code === 1 ? 'Location is switched off for this site. Type your town instead.' : "Couldn't find you just now. Try typing your town instead.");
   } finally {
@@ -70,8 +77,14 @@ async function useMyLocation(btn) {
   }
 }
 
-function setStart(p) {
-  S.start = { lat: p.lat, lon: p.lon, name: p.name };
+// Where the walk starts, and what kind of place it is, so the words are honest:
+// 'home' (your door), 'here' (where you're standing), 'town' (a search) or 'place' (one you saved).
+const startKind = () => S.start?.kind || 'town';
+const nearHome = (p) => !!S.home && distKm(S.home, p) < 0.3;
+
+function setStart(p, kind = 'town') {
+  if (kind === 'here' && nearHome(p)) kind = 'home';
+  S.start = { lat: p.lat, lon: p.lon, name: kind === 'home' && S.home ? S.home.name : p.name, kind };
   saveSettings();
   closeSheets();
   state.resultsKey = '';
@@ -137,8 +150,23 @@ async function renderWeatherStrip() {
 }
 
 // ---------- FIND ----------
+const short = (n, max = 16) => (n.length > max ? `${n.slice(0, max - 1).trim()}…` : n);
+function fromWords() {
+  const k = startKind(), n = S.start.name;
+  if (k === 'home') return { btn: '🚶 From home', title: 'Walks from your door', loop: 'Loop from your door', where: 'Starts and ends at your door', near: 'Right on your doorstep', of: 'of home' };
+  if (k === 'here') return { btn: '🚶 From here', title: 'Walks from where you are', loop: 'Loop from where you are', where: 'Starts and ends where you are now', near: 'Right where you are', of: 'of where you are' };
+  const at = k === 'place' ? 'at' : 'in';
+  return { btn: `🚶 From ${short(n)}`, title: `Walks from ${n}`, loop: `Loop from ${n}`, where: `Starts and ends ${at} ${n}`, near: `Right ${at} ${n}`, of: `of ${n}` };
+}
+const STOP_WORD = { coffee: 'café', pub: 'pub', either: 'café or pub' };
+const STOP_KINDS = { coffee: ['coffee'], pub: ['pub'], either: ['coffee', 'pub'] };
+
 function renderQuestions() {
-  $('#startName').textContent = S.start.name;
+  const home = startKind() === 'home';
+  $('#startBtn').innerHTML = `<span aria-hidden="true">${home ? '🏠' : '📍'}</span> <span id="startName">${esc(home ? 'Home' : S.start.name)}</span> <span class="caret" aria-hidden="true">▾</span>`;
+  $('#modeWalkBtn').textContent = fromWords().btn;
+  $$('#stopSeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.stop === S.stop)));
+  $('#homeBanner').hidden = !(startKind() === 'here' && !S.home && !S.homeAsked);
   $$('#modeSeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === S.mode)));
   $$('#driveSeg button').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.drive) === S.drive)));
   $$('#lengthSeg button').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.len) === S.length)));
@@ -154,7 +182,7 @@ function renderFind() {
 }
 
 const doorCand = () => ({
-  id: 'door', kind: 'door', mode: 'walk', name: 'Loop from your door', emoji: '🔁', type: 'loop',
+  id: 'door', kind: 'door', mode: 'walk', name: fromWords().loop, emoji: '🔁', type: 'loop',
   label: 'Paths and quiet streets nearby', lat: S.start.lat, lon: S.start.lon,
 });
 
@@ -182,8 +210,8 @@ function cardHTML(c) {
   if (c.tag) meta = [c.tag, ...meta];
   let where = '';
   if (c.driveMins != null) where = c.distKm != null && c.distKm < 2 ? `🚶 Walkable, or ${c.driveMins} min drive` : `🚗 ${c.driveMins} min drive`;
-  else if (c.walkToMins != null) where = c.walkToMins <= 2 ? '🚶 Right on your doorstep' : `🚶 ${c.walkToMins} min walk to get there`;
-  else if (c.kind === 'door') where = '🚶 Starts and ends at your door';
+  else if (c.walkToMins != null) where = c.walkToMins <= 2 ? `🚶 ${fromWords().near}` : `🚶 ${c.walkToMins} min walk to get there`;
+  else if (c.kind === 'door') where = `🚶 ${fromWords().where}`;
   if (c.km) where += `${where ? ' · ' : ''}${fmtDist(c.km)}`;
   return `<li><a class="walk-card" href="#/walk/${encodeURIComponent(c.id)}">
     <span class="wc-emoji" aria-hidden="true">${c.emoji}</span>
@@ -215,9 +243,10 @@ function mineNearby() {
 function renderResults() {
   const list = $('#walkList');
   const mine = mineNearby();
-  $('#resultsTitle').textContent = S.mode === 'drive' ? `Walks within a ${S.drive} min drive` : 'Walks from your door';
+  $('#resultsTitle').textContent = S.mode === 'drive' ? `Walks within a ${S.drive} min drive ${fromWords().of}` : fromWords().title;
+  const stopNote = S.stop !== 'none' ? `With a ${STOP_WORD[S.stop]} stop` : '';
   if (state.results === null && !state.resultsError) {
-    $('#resultsNote').textContent = '';
+    $('#resultsNote').textContent = stopNote;
     list.innerHTML = mine.map(cardHTML).join('') + `<li class="loading"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> ${S.mode === 'drive' ? 'Looking for woods, reserves, country parks and reservoirs…' : 'Looking for parks, woods and green bits nearby…'}</li>`;
     return;
   }
@@ -225,7 +254,7 @@ function renderResults() {
   const extra = S.mode === 'walk' ? [doorCand()] : [];
   rememberCands(extra);
   const all = [...mine, ...extra, ...found];
-  $('#resultsNote').textContent = all.length ? `${all.length} idea${all.length > 1 ? 's' : ''}` : '';
+  $('#resultsNote').textContent = [all.length ? `${all.length} idea${all.length > 1 ? 's' : ''}` : '', stopNote.toLowerCase()].filter(Boolean).join(' · ');
   let html = all.map(cardHTML).join('');
   if (state.resultsError || !found.length) {
     html += `<li class="empty">${state.resultsError ? 'The map service is busy right now.' : (S.mode === 'drive' ? "We couldn't find much within that drive. Try a longer drive?" : 'Not much green nearby on the map. Try "Happy to drive"?')}
@@ -250,22 +279,63 @@ function resolveWalk(id) {
   return state.cands.get(id) || null;
 }
 
-async function openWalk(id, turn = 0) {
+// Pick a café or pub for this walk: close to the way you're going, open when
+// you'll get there, and ideally with a website.
+async function findStopsFor(v, plan, km) {
+  const kinds = STOP_KINDS[S.stop];
+  if (!kinds) return [];
+  const ck = `${v.id}|${S.stop}|${S.length}|${S.start.lat.toFixed(3)},${S.start.lon.toFixed(3)}`;
+  if (state.stopCache?.key === ck) return state.stopCache.stops;
+  const { start, target } = plan;
+  const ref = target || start;
+  const span = distKm(start, ref);
+  const centre = target ? { lat: (start.lat + ref.lat) / 2, lon: (start.lon + ref.lon) / 2 } : start;
+  const radius = v.drive
+    ? Math.max(1, Math.min(2.5, (v.walk.radiusKm || 0) + 0.8))
+    : Math.min(2.5, Math.max(0.6, km * 0.3, span / 2 + 0.4));
+  let items = [];
+  try { items = await nearbyStops(centre, radius); } catch { items = []; }
+  const maxExtra = Math.max(0.5, km * 0.45);
+  const ranked = items.filter((s) => kinds.includes(s.kind))
+    // On a plain loop, aim for one partway round rather than on the doorstep.
+    .map((s) => ({ ...s, extra: target ? distKm(start, s) + distKm(s, ref) - span : Math.abs(distKm(start, s) - km / 6) * 1.5 }))
+    .filter((s) => s.extra <= maxExtra)
+    .sort((a, b) => a.extra - b.extra)
+    .slice(0, 6);
+  const arrive = new Date(Date.now() + ((v.drive ? driveMinsFor(distKm(S.start, start)) : 0) + S.length / 2) * 60000);
+  const withInfo = await Promise.all(ranked.map(async (s) => {
+    const info = await stopDetails(s);
+    const hw = hoursWords(info.hours, arrive);
+    // Closer is better, a website helps, known opening times help, shut is bad.
+    return { ...s, info, score: s.extra - (info.website ? 0.4 : 0) - (hw ? 0.1 : 0) + (hw && !hw.ok ? 5 : 0) };
+  }));
+  const stops = withInfo.sort((a, b) => a.score - b.score);
+  state.stopCache = { key: ck, stops };
+  return stops;
+}
+
+async function openWalk(id, opts = {}) {
+  const { turn = 0, stopIdx = 0, soft = false } = opts;
   const walk = resolveWalk(id);
   if (!walk) { location.hash = '#/'; return; }
   show('walkView');
-  if (!turn) window.scrollTo(0, 0);
-  const v = state.view = { id, walk, turn, route: null, start: null, parking: null, drive: false };
-  state.ideaOffset = 0;
+  if (!soft) window.scrollTo(0, 0);
+  const v = state.view = { id, walk, turn, stopIdx, route: null, start: null, parking: null, drive: false, stop: null, stops: [] };
+  if (!soft) state.ideaOffset = 0;
 
   $('#wvTag').textContent = `${walk.emoji} ${walk.label}`;
   $('#wvTitle').textContent = walk.kind === 'area' ? `${walk.name} walk` : walk.name;
   $('#wvFacts').innerHTML = '';
   $('#wvActions').innerHTML = '';
   $('#wvParking').hidden = true;
+  const wantStop = S.stop !== 'none' || (walk.kind === 'saved' && walk.stop);
+  $('#wvStop').hidden = !wantStop;
+  if (wantStop) $('#wvStop').innerHTML = `<p class="muted">${walk.kind === 'saved' && walk.stop ? 'Loading your stop…' : `Finding a ${STOP_WORD[S.stop]} on the way…`}</p>`;
   $('#wvMapMsg').hidden = false;
-  $('#wvMapMsg').textContent = walk.kind === 'saved' ? 'Loading your route…' : (walk.mode === 'drive' ? 'Finding the car park and a route on paths…' : 'Planning a route on paths…');
-  if (!turn) {
+  $('#wvMapMsg').textContent = walk.kind === 'saved' ? 'Loading your route…'
+    : (walk.mode === 'drive' ? 'Finding the car park and a route on paths…'
+      : (S.stop !== 'none' ? `Planning a route on paths, via a ${STOP_WORD[S.stop]}…` : 'Planning a route on paths…'));
+  if (!soft) {
     $('#wvWeatherLine').textContent = 'Checking…'; $('#wvHours').innerHTML = '';
     $('#packList').innerHTML = ''; $('#packCount').textContent = ''; $('#ideas').innerHTML = ''; $('#stopList').innerHTML = '';
   }
@@ -284,40 +354,119 @@ async function openWalk(id, turn = 0) {
       v.start = { lat: walk.coords[0][0], lon: walk.coords[0][1] };
       v.parking = walk.parking || null;
       v.drive = distKm(S.start, v.start) > 1.5;
-    } else if (walk.kind === 'place') {
-      v.start = { lat: walk.lat, lon: walk.lon };
-      v.parking = { name: walk.name, lat: walk.lat, lon: walk.lon, mine: true, note: walk.note };
-      v.drive = distKm(S.start, v.start) > 1.5;
-      v.route = await buildLoop({ start: v.start, km, turn });
-    } else if (walk.kind === 'door') {
-      v.start = { lat: S.start.lat, lon: S.start.lon };
-      v.route = await buildLoop({ start: v.start, km, turn });
-    } else if (walk.mode === 'drive') {
-      v.drive = true;
-      v.parking = await findParking(walk, walk.radiusKm);
-      if (state.view !== v) return;
-      v.start = v.parking ? { lat: v.parking.lat, lon: v.parking.lon } : { lat: walk.lat, lon: walk.lon };
-      const target = v.parking && distKm(v.parking, walk) > 0.08 ? walk : null;
-      v.route = await buildLoop({ start: v.start, target, targetRadiusKm: walk.radiusKm, km, turn });
+      if (walk.stop) {
+        v.stop = { ...walk.stop, info: await stopDetails(walk.stop) };
+      } else if (S.stop !== 'none') {
+        v.stops = await findStopsFor(v, { start: v.start, target: null }, km);
+        v.stop = v.stops.length ? v.stops[stopIdx % v.stops.length] : null;
+      }
     } else {
-      v.start = { lat: S.start.lat, lon: S.start.lon };
-      v.route = await buildLoop({ start: v.start, target: walk, targetRadiusKm: walk.radiusKm, km, turn });
+      let plan;
+      if (walk.kind === 'place') {
+        v.start = { lat: walk.lat, lon: walk.lon };
+        v.parking = { name: walk.name, lat: walk.lat, lon: walk.lon, mine: true, note: walk.note };
+        v.drive = distKm(S.start, v.start) > 1.5;
+        plan = { start: v.start, target: null };
+      } else if (walk.kind === 'door') {
+        v.start = { lat: S.start.lat, lon: S.start.lon };
+        plan = { start: v.start, target: null };
+      } else if (walk.mode === 'drive') {
+        v.drive = true;
+        v.parking = await findParking(walk, walk.radiusKm);
+        if (state.view !== v) return;
+        v.start = v.parking ? { lat: v.parking.lat, lon: v.parking.lon } : { lat: walk.lat, lon: walk.lon };
+        plan = { start: v.start, target: v.parking && distKm(v.parking, walk) > 0.08 ? { lat: walk.lat, lon: walk.lon } : null, targetRadiusKm: walk.radiusKm };
+      } else {
+        v.start = { lat: S.start.lat, lon: S.start.lon };
+        plan = { start: v.start, target: { lat: walk.lat, lon: walk.lon }, targetRadiusKm: walk.radiusKm };
+      }
+      if (S.stop !== 'none') {
+        v.stops = await findStopsFor(v, plan, km);
+        if (state.view !== v) return;
+        v.stop = v.stops.length ? v.stops[stopIdx % v.stops.length] : null;
+      }
+      const via = v.stop ? { lat: v.stop.lat, lon: v.stop.lon } : null;
+      v.route = await buildLoop({ ...plan, km, turn, via });
     }
   } catch {
     if (state.view !== v) return;
     $('#wvMapMsg').textContent = "Couldn't plan a route just now. Check your signal and try again.";
+    $('#wvStop').hidden = true;
     renderWalkActions(v);
-    renderWalkExtras(v);
+    if (!soft) renderWalkExtras(v);
     return;
   }
   if (state.view !== v) return;
+  // Loops can go either way round: save the pub for the end, and don't put the café on the doorstep.
+  if (v.stop && walk.kind !== 'saved' && v.route?.coords?.length > 2) {
+    const p = stopOnRoute(v);
+    if (p.minsIn < p.total * (v.stop.kind === 'pub' ? 0.5 : 0.25)) v.route = { ...v.route, coords: [...v.route.coords].reverse() };
+  }
   // With no car park, send people to where the route actually begins (it's on a path).
   if (v.drive && !v.parking && v.route?.coords?.length) v.start = { lat: v.route.coords[0][0], lon: v.route.coords[0][1] };
   renderWalkMap(v);
   renderWalkFacts(v);
   renderWalkActions(v);
+  renderStopCard(v);
   renderParking(v);
-  if (!turn) renderWalkExtras(v);
+  if (!soft) renderWalkExtras(v);
+}
+
+// Where along the route the stop is (minutes in), and how close the route gets.
+function stopOnRoute(v) {
+  const c = v.route.coords;
+  let best = 0, bestD = Infinity;
+  c.forEach((p, i) => { const d = distKm({ lat: p[0], lon: p[1] }, v.stop); if (d < bestD) { bestD = d; best = i; } });
+  const total = minsForKm(v.route.km, v.route.ascent);
+  const frac = best ? pathKm(c.slice(0, best + 1)) / pathKm(c) : 0;
+  return { minsIn: Math.round(total * frac), total, offKm: bestD };
+}
+
+function renderStopCard(v) {
+  const box = $('#wvStop');
+  if (!(S.stop !== 'none' || v.stop)) { box.hidden = true; return; }
+  box.hidden = false;
+  const word = STOP_WORD[S.stop] || 'café or pub';
+  if (!v.stop) {
+    box.innerHTML = `<h2>${S.stop === 'pub' ? '🍺' : '☕'} No ${word} on this one</h2>
+      <p>We couldn't find a ${word} on the map close to this walk. Try another walk, or look at the places nearby further down.</p>`;
+    return;
+  }
+  const s = v.stop, info = s.info || {};
+  const kind = KINDS[s.kind] || KINDS.coffee;
+  const pos = v.route ? stopOnRoute(v) : null;
+  let when = '';
+  if (pos) {
+    if (pos.offKm > 0.2) when = 'A short hop off the route';
+    else if (pos.minsIn < 6) when = 'Right at the start, or save it for the end';
+    else if (pos.total - pos.minsIn < 6) when = 'Right at the end. A nice reward.';
+    else when = `About ${pos.minsIn} min into the walk`;
+  }
+  const driveMins = v.drive ? driveMinsFor(distKm(S.start, v.start)) : 0;
+  const arrive = new Date(Date.now() + (driveMins + (pos ? pos.minsIn : S.length / 2)) * 60000);
+  const hw = hoursWords(info.hours, arrive);
+  const hours = hw ? `${hw.ok ? (hw.warn ? '⚠️' : '✅') : '⛔'} ${hw.text}`
+    : (info.hours ? `🕒 ${info.hours} (check before you go)` : '🕒 No opening times on the map, so worth a quick check');
+  const badges = [];
+  if (info.dog === 'yes') badges.push('🐕 Dogs welcome');
+  else if (info.dog === 'leashed') badges.push('🐕 Dogs on leads');
+  else if (info.dog === 'no' && S.party.dog) badges.push('🚫 No dogs inside');
+  if (info.outdoor === 'yes') badges.push('🪑 Seats outside');
+  if (info.food === 'yes' && s.kind === 'pub') badges.push('🍽️ Does food');
+  const area = s.area || S.start.name;
+  const link = info.website
+    ? `<a class="btn btn-primary small-btn" href="${esc(info.website)}" target="_blank" rel="noopener">🌐 Their website</a>`
+    : `<a class="btn btn-ghost small-btn" href="https://www.google.com/search?q=${encodeURIComponent(`${s.name} ${area}`)}" target="_blank" rel="noopener">🔎 Look them up</a>`;
+  const others = v.stops.length > 1 ? `<button class="btn btn-ghost small-btn" id="swapStopBtn">↻ Different ${word}</button>` : '';
+  box.innerHTML = `
+    <h2>${kind.emoji} Your ${s.kind === 'pub' ? 'pub' : 'café'} stop</h2>
+    <p class="stop-title">${esc(s.name)}</p>
+    ${when ? `<p class="small muted">${esc(when)}</p>` : ''}
+    <p class="small stop-hours">${esc(hours)}</p>
+    ${badges.length ? `<p class="stop-badges">${badges.map((b) => `<span>${esc(b)}</span>`).join('')}</p>` : ''}
+    <div class="btn-row">${link}${others}</div>
+    ${info.website ? '' : '<p class="small muted">No website on the map, so this searches for it.</p>'}`;
+  $('#swapStopBtn')?.addEventListener('click', () => openWalk(v.id, { turn: v.turn, stopIdx: v.stopIdx + 1, soft: true }));
 }
 
 function renderWalkMap(v) {
@@ -326,8 +475,10 @@ function renderWalkMap(v) {
   wvMap.invalidateSize();
   const c = v.route.coords;
   wvLayers.push(drawRoute(wvMap, c));
-  const startEmoji = v.parking ? '🅿️' : (v.walk.kind === 'door' || (!v.drive && v.walk.kind === 'area') ? '🏠' : '🚩');
+  const fromStart = v.walk.kind === 'door' || (!v.drive && v.walk.kind === 'area');
+  const startEmoji = v.parking ? '🅿️' : (fromStart ? (startKind() === 'home' ? '🏠' : '📍') : '🚩');
   wvLayers.push(pin(c[0][0], c[0][1], startEmoji, 'start').addTo(wvMap));
+  if (v.stop) wvLayers.push(pin(v.stop.lat, v.stop.lon, (KINDS[v.stop.kind] || KINDS.coffee).emoji, 'stop').addTo(wvMap));
   if (v.walk.kind === 'area') wvLayers.push(pin(v.walk.lat, v.walk.lon, v.walk.emoji, 'target').addTo(wvMap));
   fit(wvMap, c);
   setTimeout(() => { if (state.view === v) { wvMap.invalidateSize(); fit(wvMap, c); } }, 300);
@@ -341,6 +492,7 @@ function renderWalkFacts(v) {
   if (r.pathPct != null || v.walk.kind !== 'saved') facts.push(`🌿 ${pathWords(r.pathPct)}`);
   if (r.ascent >= 40) facts.push(`⛰️ ${Math.round(r.ascent)} m of climbing`);
   if (v.drive) facts.push(`🚗 About ${driveMinsFor(distKm(S.start, v.start))} min drive`);
+  if (v.stop) facts.push(`${(KINDS[v.stop.kind] || KINDS.coffee).emoji} Stop at ${v.stop.name}`);
   let html = facts.map((f) => `<span>${esc(f)}</span>`).join('');
   const off = mins - S.length;
   if (v.walk.kind !== 'saved' && Math.abs(off) > Math.max(10, S.length * 0.3)) {
@@ -367,13 +519,14 @@ function walkAction(act, v) {
   if (act === 'go') {
     startWalk({ length: v.walk.kind === 'saved' ? minsForKm(v.route.km, v.route.ascent) : S.length, route: v.route.coords, name, loop: v.route.shape !== 'line' });
   } else if (act === 'turn') {
-    openWalk(v.id, v.turn + 1);
+    openWalk(v.id, { turn: v.turn + 1, stopIdx: v.stopIdx, soft: true });
   } else if (act === 'save') {
     openNameSheet(name, (n, note) => {
       const w = addWalk({
         name: n, note, source: 'saved', emoji: v.walk.emoji, label: v.walk.label,
         coords: thin(v.route.coords), km: +v.route.km.toFixed(2), pathPct: v.route.pathPct, ascent: v.route.ascent,
         parking: v.parking ? { name: v.parking.name, lat: v.parking.lat, lon: v.parking.lon } : null,
+        stop: v.stop ? { name: v.stop.name, kind: v.stop.kind, label: v.stop.label, lat: v.stop.lat, lon: v.stop.lon, osmType: v.stop.osmType, osmId: v.stop.osmId, area: v.stop.area } : null,
       });
       toast('Saved to My walks ⭐');
       location.hash = `#/walk/${w.id}`;
@@ -554,9 +707,18 @@ function openNameSheet(name, cb) {
 }
 
 function openStartSheet() {
+  const kind = startKind();
+  $('#sheetHome').innerHTML = S.home
+    ? `<button class="btn ${kind === 'home' ? 'btn-ghost' : 'btn-primary'} full" id="sheetHomeBtn"><span aria-hidden="true">🏠</span> Home <small class="btn-sub">${esc(S.home.name)}</small></button>`
+    : '';
+  $('#sheetHomeBtn')?.addEventListener('click', () => setStart(S.home, 'home'));
+  $('#sheetSaveHome').innerHTML = kind !== 'home'
+    ? `<button class="link-btn save-home-link" id="sheetSaveHomeBtn">🏠 ${S.home ? 'Make' : 'Save'} ${esc(kind === 'here' ? 'where I am now' : S.start.name)} ${S.home ? 'my home instead' : 'as my home'}</button>`
+    : '';
+  $('#sheetSaveHomeBtn')?.addEventListener('click', () => saveHome(S.start));
   const places = myPlaces();
   $('#sheetPlaces').innerHTML = places.length ? `<h3>Your places</h3><ul class="search-results">${places.map((p) => `<li><button type="button" data-pid="${p.id}">⭐ ${esc(p.name)}${p.note ? `<small>${esc(p.note)}</small>` : ''}</button></li>`).join('')}</ul>` : '';
-  $$('#sheetPlaces [data-pid]').forEach((b) => b.addEventListener('click', () => setStart(getPlace(b.dataset.pid))));
+  $$('#sheetPlaces [data-pid]').forEach((b) => b.addEventListener('click', () => setStart(getPlace(b.dataset.pid), 'place')));
   openSheet('#startSheet');
 }
 
@@ -578,7 +740,23 @@ function setPlacePin(lat, lon) {
   else placePin = pin(lat, lon, '🅿️', 'start').addTo(placeMap);
 }
 
+// ---------- home ----------
+function saveHome(p) {
+  S.home = { lat: p.lat, lon: p.lon, name: p.name };
+  S.homeAsked = true;
+  if (S.start && nearHome(S.start)) S.start = { ...S.start, kind: 'home', name: S.home.name };
+  saveSettings();
+  closeSheets();
+  toast('Home saved 🏠 (only on this phone)');
+  state.resultsKey = '';
+  route();
+}
+
 function renderSettings() {
+  $('#homeInfo').innerHTML = S.home
+    ? `🏠 <strong>${esc(S.home.name)}</strong><br><span class="muted">Saved on this phone only. Pick it any time from the starting point.</span>`
+    : '<span class="muted">No home saved yet. Save it and you can start from your door in one tap.</span>';
+  $('#homeClearBtn').hidden = !S.home;
   $$('#distSeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.dist === S.units.dist)));
   $$('#tempSeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.temp === S.units.temp)));
   $$('#windSeg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.wind === S.units.wind)));
@@ -605,11 +783,18 @@ function renderWeek() {
 function bind() {
   $('#useLocationBtn').addEventListener('click', (e) => useMyLocation(e.currentTarget));
   $('#sheetLocationBtn').addEventListener('click', (e) => useMyLocation(e.currentTarget));
-  $('#welcomeSearch').addEventListener('submit', (e) => { e.preventDefault(); runSearch($('#welcomeSearchInput'), $('#welcomeResults'), setStart); });
-  $('#sheetSearch').addEventListener('submit', (e) => { e.preventDefault(); runSearch($('#sheetSearchInput'), $('#sheetResults'), setStart); });
+  $('#welcomeSearch').addEventListener('submit', (e) => { e.preventDefault(); runSearch($('#welcomeSearchInput'), $('#welcomeResults'), (r) => setStart(r, 'town')); });
+  $('#sheetSearch').addEventListener('submit', (e) => { e.preventDefault(); runSearch($('#sheetSearchInput'), $('#sheetResults'), (r) => setStart(r, 'town')); });
 
   $('#startBtn').addEventListener('click', openStartSheet);
   $('#settingsBtn').addEventListener('click', () => { renderSettings(); openSheet('#settingsSheet'); });
+  $('#shareBtn').addEventListener('click', () => openSheet('#shareSheet'));
+  $('#shareLinkBtn').addEventListener('click', async () => {
+    const data = { title: 'Stretch Ya Legs', text: 'Fancy a walk? This finds a 30–60 minute walk near you, on paths not pavements.', url: APP_URL };
+    if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+    copyLink();
+  });
+  $('#copyLinkBtn').addEventListener('click', copyLink);
   $$('.sheet').forEach((s) => s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) closeSheets(); }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
 
@@ -617,6 +802,9 @@ function bind() {
   $$('#modeSeg button').forEach((b) => b.addEventListener('click', () => { S.mode = b.dataset.mode; answer(); }));
   $$('#driveSeg button').forEach((b) => b.addEventListener('click', () => { S.drive = Number(b.dataset.drive); answer(); }));
   $$('#lengthSeg button').forEach((b) => b.addEventListener('click', () => { S.length = Number(b.dataset.len); answer(); }));
+  $$('#stopSeg button').forEach((b) => b.addEventListener('click', () => { S.stop = b.dataset.stop; state.stopCache = null; saveSettings(); renderQuestions(); renderResults(); }));
+  $('#saveHomeYes').addEventListener('click', () => saveHome(S.start));
+  $('#saveHomeNo').addEventListener('click', () => { S.homeAsked = true; saveSettings(); renderQuestions(); });
   $$('#partyChips .chip').forEach((c) => c.addEventListener('click', () => { S.party[c.dataset.party] = !S.party[c.dataset.party]; saveSettings(); renderQuestions(); }));
 
   $('#weatherStrip').addEventListener('click', () => {
@@ -658,6 +846,22 @@ function bind() {
   $$('#distSeg button').forEach((b) => b.addEventListener('click', () => { S.units.dist = b.dataset.dist; saveSettings(); renderSettings(); route(); }));
   $$('#tempSeg button').forEach((b) => b.addEventListener('click', () => { S.units.temp = b.dataset.temp; saveSettings(); renderSettings(); route(); }));
   $$('#windSeg button').forEach((b) => b.addEventListener('click', () => { S.units.wind = b.dataset.wind; saveSettings(); renderSettings(); route(); }));
+  $('#homeHereBtn').addEventListener('click', async (e) => {
+    const btn = e.currentTarget; const orig = btn.innerHTML; btn.disabled = true; btn.innerHTML = 'Finding you…';
+    try {
+      const pos = await getPosition(true);
+      saveHome({ ...pos, name: await nameForSpot(pos.lat, pos.lon) });
+    } catch (err) {
+      toast(err && err.code === 1 ? 'Location is switched off for this site.' : "Couldn't find you just now. Try again outside.");
+    }
+    btn.disabled = false; btn.innerHTML = orig;
+  });
+  $('#homeClearBtn').addEventListener('click', () => {
+    if (!confirm('Forget your home? Your walks and places stay.')) return;
+    S.home = null;
+    if (startKind() === 'home') S.start = { ...S.start, kind: 'town' };
+    saveSettings(); renderSettings(); state.resultsKey = ''; route();
+  });
   $('#resetBtn').addEventListener('click', () => {
     if (!confirm('Clear your places, walks, settings and history from this phone?')) return;
     Object.keys(localStorage).filter((k) => k.startsWith('syl.')).forEach((k) => localStorage.removeItem(k));

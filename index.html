@@ -27,9 +27,14 @@
       <img src="assets/logo.svg" alt="" width="36" height="36">
       <span class="wordmark">Stretch <em>Ya</em> Legs</span>
     </a>
+    <span class="top-btns">
+    <button class="icon-btn" id="shareBtn" aria-label="Share this app">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M18 16.1c-.8 0-1.5.3-2 .8l-7.1-4.2c.1-.2.1-.5.1-.7s0-.5-.1-.7L16 7.2c.5.5 1.2.8 2 .8a3 3 0 1 0-3-3c0 .2 0 .5.1.7L8 9.8A3 3 0 1 0 8 14.2l7.1 4.2-.1.6a3 3 0 1 0 3-2.9Z"/></svg>
+    </button>
     <button class="icon-btn" id="settingsBtn" aria-label="Settings">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5.1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.5L6.5 11l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.6Z"/></svg>
     </button>
+    </span>
   </header>
 
   <main id="app">
@@ -73,7 +78,7 @@
         <div class="q">
           <span class="q-label">Getting there</span>
           <div class="segmented" id="modeSeg" role="radiogroup" aria-label="Getting there">
-            <button role="radio" data-mode="walk">🚶 From my door</button>
+            <button role="radio" data-mode="walk" id="modeWalkBtn">🚶 Walk from here</button>
             <button role="radio" data-mode="drive">🚗 Happy to drive</button>
           </div>
         </div>
@@ -99,6 +104,16 @@
         </div>
 
         <div class="q">
+          <span class="q-label">Fancy a stop on the way?</span>
+          <div class="segmented" id="stopSeg" role="radiogroup" aria-label="Include a stop">
+            <button role="radio" data-stop="none">No</button>
+            <button role="radio" data-stop="coffee">☕ Café</button>
+            <button role="radio" data-stop="pub">🍺 Pub</button>
+            <button role="radio" data-stop="either">Either</button>
+          </div>
+        </div>
+
+        <div class="q">
           <span class="q-label">Who's coming?</span>
           <div class="chips" id="partyChips" role="group" aria-label="Who's coming">
             <button class="chip" data-party="partner" aria-pressed="false">💑 Partner/friend</button>
@@ -106,6 +121,12 @@
             <button class="chip" data-party="dog" aria-pressed="false">🐕 Dog</button>
           </div>
         </div>
+      </div>
+
+      <div class="home-banner" id="homeBanner" hidden>
+        <span aria-hidden="true">🏠</span>
+        <span class="hb-text"><strong>Is this home?</strong><small>Save it and you can always get back to it in one tap.</small></span>
+        <span class="hb-btns"><button class="btn btn-primary small-btn" id="saveHomeYes">Save as home</button><button class="link-btn" id="saveHomeNo">Not home</button></span>
       </div>
 
       <button class="weather-strip" id="weatherStrip" aria-expanded="false" aria-controls="hours">
@@ -143,6 +164,8 @@
       <p class="small muted map-key">Green line = your route (arrows show the way round). Red dashes on the map are footpaths.</p>
 
       <div class="actions" id="wvActions"></div>
+
+      <section class="card stop-card" id="wvStop" hidden></section>
 
       <section class="card" id="wvParking" hidden></section>
 
@@ -218,13 +241,15 @@
         <h2 id="startSheetTitle">Where are you starting from?</h2>
         <button class="icon-btn" data-close aria-label="Close">✕</button>
       </div>
-      <button class="btn btn-primary full" id="sheetLocationBtn"><span aria-hidden="true">📍</span> Where I am now</button>
+      <div id="sheetHome"></div>
+      <button class="btn btn-ghost full" id="sheetLocationBtn"><span aria-hidden="true">📍</span> Where I am now</button>
       <form class="search" id="sheetSearch" role="search">
         <input type="search" id="sheetSearchInput" placeholder="Town or place" autocomplete="off" aria-label="Town or place">
         <button class="btn btn-ghost" type="submit">Search</button>
       </form>
       <ul class="search-results" id="sheetResults"></ul>
       <div id="sheetPlaces"></div>
+      <div id="sheetSaveHome"></div>
     </div>
   </div>
 
@@ -264,12 +289,33 @@
     </div>
   </div>
 
+  <!-- Share the app -->
+  <div class="sheet" id="shareSheet" hidden role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+    <div class="sheet-panel share-panel">
+      <div class="sheet-head">
+        <h2 id="shareTitle">Get a friend walking</h2>
+        <button class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <p class="small muted">Show them this. They point their phone camera at it and tap the link.</p>
+      <div class="qr-box"><img src="assets/share-qr.svg" alt="QR code for meglajon.github.io/StretchYaLegs" width="220" height="220"></div>
+      <p class="qr-url">meglajon.github.io/StretchYaLegs</p>
+      <button class="btn btn-primary full" id="shareLinkBtn">📤 Share the link</button>
+      <button class="btn btn-ghost full" id="copyLinkBtn">📋 Copy link</button>
+    </div>
+  </div>
+
   <!-- Settings -->
   <div class="sheet" id="settingsSheet" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="sheet-panel">
       <div class="sheet-head">
         <h2 id="settingsTitle">Settings</h2>
         <button class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <h3>Home</h3>
+      <p class="small" id="homeInfo"></p>
+      <div class="btn-row">
+        <button class="btn btn-ghost small-btn" id="homeHereBtn">📍 Set home to where I am now</button>
+        <button class="btn btn-ghost small-btn" id="homeClearBtn">Forget home</button>
       </div>
       <h3>Distance</h3>
       <div class="segmented" id="distSeg" role="radiogroup" aria-label="Distance units">
