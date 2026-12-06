@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Stretch Ya Legs logo">
+  <defs>
+    <clipPath id="r"><rect width="512" height="512" rx="116"/></clipPath>
+    <path id="foot" d="M2 -92 C34 -92 50 -64 46 -30 C43 -4 30 14 28 36 C26 56 34 68 30 82 C26 96 12 102 -2 102 C-18 102 -30 94 -30 78 C-30 60 -22 48 -24 28 C-26 6 -44 -12 -44 -40 C-44 -70 -26 -92 2 -92Z"/>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect width="512" height="512" fill="#2E7D4F"/>
+    <circle cx="390" cy="132" r="60" fill="#FFC94A"/>
+    <path d="M0 404 C120 352 220 420 330 384 C410 358 470 372 512 386 V512 H0Z" fill="#24683F"/>
+    <g fill="#FBF7EE">
+      <use href="#foot" transform="translate(170 330) rotate(-14) scale(-1 1)"/>
+      <use href="#foot" transform="translate(292 236) rotate(-14)"/>
+    </g>
+    <g stroke="#8FD19E" stroke-width="10" stroke-linecap="round" fill="none">
+      <path d="M396 470 q-6 -36 -22 -52"/>
+      <path d="M412 470 q2 -44 14 -64"/>
+      <path d="M428 472 q12 -30 30 -40"/>
+      <path d="M70 476 q-4 -30 -18 -44"/>
+      <path d="M84 476 q4 -36 16 -52"/>
+    </g>
+  </g>
+</svg>

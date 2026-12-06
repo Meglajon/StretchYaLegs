@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Stretch Ya Legs</title>
+  <meta name="description" content="Fresh air, made easy. Check the next 3 hours of weather, see what to take, and find a coffee, pub or park for a 30–60 minute walk.">
+  <meta name="theme-color" content="#2E7D4F">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Stretch">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta property="og:title" content="Stretch Ya Legs">
+  <meta property="og:description" content="Fresh air, made easy. A little walk planner for normal people.">
+  <meta property="og:image" content="assets/icon-512.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Stretch Ya Legs home">
+      <img src="assets/logo.svg" alt="" width="36" height="36">
+      <span class="wordmark">Stretch <em>Ya</em> Legs</span>
+    </a>
+    <button class="place-btn" id="placeBtn" hidden>
+      <span aria-hidden="true">📍</span> <span id="placeName">Somewhere</span>
+    </button>
+    <button class="icon-btn" id="settingsBtn" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5.1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.5L6.5 11l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.6Z"/></svg>
+    </button>
+  </header>
+
+  <main id="app">
+    <!-- First visit: ask where we are -->
+    <section id="welcome" class="welcome" hidden>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 360 200" preserveAspectRatio="xMidYMax slice">
+          <rect width="360" height="200" fill="#E6F4FB"/>
+          <circle cx="285" cy="58" r="28" fill="#FFC94A"/>
+          <path d="M0 130 C70 95 140 120 200 108 C260 96 310 110 360 100 V200 H0Z" fill="#8FD19E"/>
+          <path d="M0 160 C80 135 150 165 230 150 C290 140 330 150 360 146 V200 H0Z" fill="#3E9A62"/>
+          <path d="M170 200 C178 180 196 168 214 158 C228 150 236 146 250 142" stroke="#FBF7EE" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <g fill="#24683F"><circle cx="70" cy="112" r="16"/><rect x="67" y="118" width="6" height="22" rx="2"/><circle cx="96" cy="104" r="12"/><rect x="93" y="108" width="5" height="18" rx="2"/></g>
+          <g fill="#24683F"><circle cx="318" cy="120" r="14"/><rect x="315" y="126" width="5" height="18" rx="2"/></g>
+        </svg>
+      </div>
+      <div class="welcome-body">
+        <h1>Fancy a breath of fresh air?</h1>
+        <p class="lead">We'll check the weather for the next few hours, tell you what to take, and find a nice spot for a coffee on the way.</p>
+        <button class="btn btn-primary btn-big" id="useLocationBtn">
+          <span aria-hidden="true">📍</span> Use my location
+        </button>
+        <p class="or"><span>or type a town or city</span></p>
+        <form class="search" id="welcomeSearch" role="search">
+          <input type="search" id="welcomeSearchInput" placeholder="e.g. Harrogate" autocomplete="off" aria-label="Town or place">
+          <button class="btn btn-ghost" type="submit">Search</button>
+        </form>
+        <ul class="search-results" id="welcomeResults"></ul>
+        <p class="small muted">Your location stays on your phone. We only use it to look up weather and nearby places.</p>
+      </div>
+    </section>
+
+    <!-- Main plan -->
+    <div id="plan" hidden>
+      <section class="card verdict" id="verdict" aria-live="polite">
+        <div class="skeleton">Checking the sky…</div>
+      </section>
+
+      <section class="hours" id="hours" aria-label="Weather for the next 3 hours"></section>
+
+      <section class="card setup" aria-labelledby="setupTitle">
+        <h2 id="setupTitle">Who's coming?</h2>
+        <div class="chips" id="partyChips" role="group" aria-label="Who's coming">
+          <button class="chip" data-party="partner" aria-pressed="false"><span aria-hidden="true">💑</span> Partner or friend</button>
+          <button class="chip" data-party="kids" aria-pressed="false"><span aria-hidden="true">🧒</span> Kids</button>
+          <button class="chip" data-party="dog" aria-pressed="false"><span aria-hidden="true">🐕</span> The dog</button>
+        </div>
+        <h2>How long have you got?</h2>
+        <div class="segmented" id="lengthSeg" role="radiogroup" aria-label="Walk length">
+          <button role="radio" data-len="30" aria-checked="false">30 min</button>
+          <button role="radio" data-len="45" aria-checked="false">45 min</button>
+          <button role="radio" data-len="60" aria-checked="false">1 hour</button>
+        </div>
+      </section>
+
+      <section class="card adventure" id="adventure" aria-labelledby="advTitle">
+        <h2 id="advTitle">Today's little adventure</h2>
+        <div id="advBody"><p class="muted">Looking for somewhere nice nearby…</p></div>
+        <button class="btn btn-primary btn-big" id="startWalkBtn">
+          <span aria-hidden="true">👟</span> I'm heading out
+        </button>
+        <p class="small muted center" id="turnBackNote"></p>
+      </section>
+
+      <section class="card pack" aria-labelledby="packTitle">
+        <div class="card-head">
+          <h2 id="packTitle">What to take</h2>
+          <span class="pill" id="packCount"></span>
+        </div>
+        <p class="muted small" id="packIntro"></p>
+        <div id="packList"></div>
+      </section>
+
+      <section class="card fun" aria-labelledby="funTitle">
+        <div class="card-head">
+          <h2 id="funTitle">Make it a bit more fun</h2>
+          <button class="link-btn" id="moreIdeasBtn">More ideas ↻</button>
+        </div>
+        <div class="ideas" id="ideas"></div>
+      </section>
+
+      <section class="card stops" id="stops" aria-labelledby="stopsTitle">
+        <h2 id="stopsTitle">Places to stop nearby</h2>
+        <p class="muted small" id="stopsIntro"></p>
+        <div class="chips chips-scroll" id="stopFilters" role="group" aria-label="Filter places">
+          <button class="chip" data-filter="all" aria-pressed="true">All</button>
+          <button class="chip" data-filter="coffee" aria-pressed="false">☕ Coffee</button>
+          <button class="chip" data-filter="pub" aria-pressed="false">🍺 Pubs</button>
+          <button class="chip" data-filter="bite" aria-pressed="false">🥪 Cheap bites</button>
+          <button class="chip" data-filter="green" aria-pressed="false">🌳 Green spaces</button>
+        </div>
+        <ul class="stop-list" id="stopList"></ul>
+        <button class="btn btn-ghost full" id="moreStopsBtn" hidden>Show more</button>
+      </section>
+
+      <section class="card week" aria-labelledby="weekTitle">
+        <h2 id="weekTitle">Your week</h2>
+        <div class="week-dots" id="weekDots"></div>
+        <p class="muted small" id="weekNote"></p>
+      </section>
+
+      <footer class="credits">
+        <p>Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Places © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> — always check opening times before you go.</p>
+        <p>Made to get you outside. Be safe, be kind, close the gate. 🐑</p>
+      </footer>
+    </div>
+  </main>
+
+  <!-- Change place -->
+  <div class="sheet" id="placeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="placeSheetTitle">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2 id="placeSheetTitle">Where are you walking?</h2>
+        <button class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <button class="btn btn-primary full" id="sheetLocationBtn"><span aria-hidden="true">📍</span> Use my location</button>
+      <form class="search" id="sheetSearch" role="search">
+        <input type="search" id="sheetSearchInput" placeholder="Town or place" autocomplete="off" aria-label="Town or place">
+        <button class="btn btn-ghost" type="submit">Search</button>
+      </form>
+      <ul class="search-results" id="sheetResults"></ul>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="sheet" id="settingsSheet" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <h3>Temperature</h3>
+      <div class="segmented" id="tempSeg" role="radiogroup" aria-label="Temperature units">
+        <button role="radio" data-temp="c">°C</button>
+        <button role="radio" data-temp="f">°F</button>
+      </div>
+      <h3>Wind speed</h3>
+      <div class="segmented" id="windSeg" role="radiogroup" aria-label="Wind units">
+        <button role="radio" data-wind="mph">mph</button>
+        <button role="radio" data-wind="kmh">km/h</button>
+      </div>
+      <h3>Your data</h3>
+      <p class="small muted">Everything (your place, your walks) is saved on this phone only.</p>
+      <button class="btn btn-ghost full" id="resetBtn">Clear everything and start again</button>
+      <p class="small muted center about">Stretch Ya Legs · Fresh air, made easy.</p>
+    </div>
+  </div>
+
+  <!-- Walk timer -->
+  <div class="walk" id="walk" hidden role="dialog" aria-modal="true" aria-labelledby="walkTitle">
+    <div class="walk-inner">
+      <p class="walk-kicker" id="walkKicker">Off you go!</p>
+      <div class="ring">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="88" class="ring-bg"/>
+          <circle cx="100" cy="100" r="88" class="ring-fg" id="ringFg"/>
+          <circle cx="12" cy="100" r="7" class="ring-half"/>
+        </svg>
+        <div class="ring-text">
+          <span class="ring-time" id="walkTime">0:00</span>
+          <span class="ring-sub" id="walkSub">of 45 min</span>
+        </div>
+      </div>
+      <h2 id="walkTitle" class="walk-msg">Turn back at <span id="walkTurn">–</span></h2>
+      <p class="walk-tip" id="walkTip"></p>
+      <button class="btn btn-sun btn-big" id="finishWalkBtn">I'm back!</button>
+      <button class="link-btn light" id="cancelWalkBtn">Cancel walk</button>
+    </div>
+  </div>
+
+  <!-- Well done -->
+  <div class="walk done" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="doneTitle">
+    <div class="walk-inner">
+      <div class="confetti" aria-hidden="true">🎉</div>
+      <h2 id="doneTitle" class="done-title">Nice one!</h2>
+      <p class="done-text" id="doneText"></p>
+      <button class="btn btn-sun btn-big" id="doneBtn">Back to the app</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>
