@@ -212,13 +212,14 @@
 
       <section class="card">
         <div class="card-head"><h2>My walks</h2></div>
-        <p class="muted small">Walks you've saved, imported or recorded.</p>
+        <p class="muted small">Walks you've saved, imported or marked out yourself.</p>
         <ul class="walk-list compact" id="myWalkList"></ul>
         <div class="btn-row">
           <label class="btn btn-ghost" for="gpxInput" tabindex="0"><span aria-hidden="true">📂</span> Import GPX</label>
           <input type="file" id="gpxInput" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
-          <button class="btn btn-ghost" id="recordBtn"><span aria-hidden="true">⏺️</span> Record a walk</button>
+          <button class="btn btn-ghost" id="markBtn"><span aria-hidden="true">✏️</span> Mark my own route</button>
         </div>
+        <p class="small muted">Mark my own route: tap the map, or save where you are at points along a walk. It only saves the points you add, and joins them up along the paths.</p>
         <p class="small muted">GPX files come from apps like OS Maps, AllTrails, Komoot or Strava. Look for "Export" or "Download GPX".</p>
       </section>
 
@@ -403,13 +404,37 @@
     </div>
   </div>
 
+  <!-- Mark my own route -->
+  <div class="walk mark" id="mark" hidden role="dialog" aria-modal="true" aria-labelledby="markTitle">
+    <div class="mark-top">
+      <div class="mark-head">
+        <h2 id="markTitle">Mark my own route</h2>
+        <button class="icon-btn light" id="markCloseBtn" aria-label="Close (your points are kept)">✕</button>
+      </div>
+      <p class="mark-sum" id="markSum"></p>
+    </div>
+    <div class="walk-map" id="markMap"></div>
+    <div class="mark-bottom">
+      <div class="mark-main">
+        <button class="btn btn-sun" id="markHereBtn">📍 Save where I am</button>
+        <button class="btn btn-primary" id="markSaveBtn">⭐ Save route</button>
+      </div>
+      <div class="mark-tools">
+        <button class="mark-tool" id="markUndoBtn">↶ Undo</button>
+        <button class="mark-tool" id="markLoopBtn">↩ Back to start</button>
+        <button class="mark-tool" id="markPathsBtn" aria-pressed="true">🌿 Follow paths: on</button>
+        <button class="mark-tool" id="markClearBtn">🗑️ Clear</button>
+      </div>
+      <p class="mark-note">This only saves the points you add (tap the map or press "Save where I am"). It doesn't track you in between or while your screen is off. Points are joined along the nearest paths, so the line may not be exactly the way you went.</p>
+    </div>
+  </div>
+
   <!-- Well done -->
   <div class="walk done" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="doneTitle">
     <div class="walk-inner">
       <div class="confetti" aria-hidden="true">🎉</div>
       <h2 id="doneTitle" class="done-title">Nice one!</h2>
       <p class="done-text" id="doneText"></p>
-      <button class="btn btn-ghost btn-big" id="saveRecordedBtn" hidden>⭐ Save this route to My walks</button>
       <button class="btn btn-sun btn-big" id="doneBtn">Back to the app</button>
     </div>
   </div>

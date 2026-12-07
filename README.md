@@ -20,8 +20,9 @@ Then you get:
 - **A proper route on paths.** Each walk gets a loop planned on footpaths, tracks and parks, not along the road. It shows on a map with arrows and says how much of it is off-road, how long it is, and how much climbing there is. "Different route" gives you another version.
 - **Your café or pub stop.** If you want one, the route goes past it. You get its name, its website (or a search link if it hasn't got one), whether it should be open when you get there, and whether dogs are welcome. Pubs go near the end of the walk. "Different café/pub" swaps it.
 - **Parking.** If you're driving, it finds the nearest car park and links to driving directions.
-- **Walk mode.** The route on a map with you on it, a timer, and a halfway nudge. It can record where you went.
-- **My walks and places.** Save any walk, import GPX files (from OS Maps, AllTrails, Komoot, Strava), record your own, and save favourite car parks and starting spots. You can also export any route as GPX.
+- **Walk mode.** The route on a map with you on it, a timer, and a halfway nudge.
+- **Mark my own route.** Tap the map, or press "Save where I am" at points along a walk, and the app joins the points up along the paths. It only saves the points you add: phones pause websites when the screen is off, so the app doesn't pretend to record the whole walk.
+- **My walks and places.** Save any walk, import GPX files (from OS Maps, AllTrails, Komoot, Strava), mark out your own, and save favourite car parks and starting spots. You can also export any route as GPX.
 - **Share.** The share button at the top shows a QR code for a friend to scan, or shares the link.
 - **Start again.** Clears today's answers and goes back to the first screen. Your walks, places and home are kept.
 - **Suggest a change.** At the bottom of each screen and in Settings. It sends the suggestion by message (WhatsApp, text or email) and keeps a copy on the phone.
@@ -45,7 +46,8 @@ It's plain HTML, CSS and JavaScript, with no build step, so it can be hosted str
 | `js/app.js` | Wires everything together: the screens, questions, walk page, My walks |
 | `js/discover.js` | Finds walk areas, car parks, cafés and pubs; town search |
 | `js/routing.js` | Plans loops on footpaths (BRouter) and tidies them |
-| `js/walkmode.js` | Walk mode: live map, timer, recording |
+| `js/walkmode.js` | Walk mode: live map and timer |
+| `js/mark.js` | Mark my own route: points joined up along paths |
 | `js/map.js` | Map drawing (Leaflet) |
 | `js/geo.js` | Distances, GPX import/export |
 | `js/store.js` | Saves settings, walks and places on the phone |

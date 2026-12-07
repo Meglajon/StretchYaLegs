@@ -1,9 +1,10 @@
-// "I'm heading out" mode: timer, the route on a map with your live position,
-// and (optionally) recording where you went so you can save it.
+// "I'm heading out" mode: timer and the route on a map with your live position.
+// It doesn't record where you go: phones pause websites when the screen is off,
+// so a recording would have gaps. (To make your own route, use "Mark my own route".)
 
 import { load, save, logWalk, walksThisWeek } from './store.js';
 import { makeMap, drawRoute, fit, youAreHere } from './map.js';
-import { pathKm, thin, distKm } from './geo.js';
+import { pathKm, thin } from './geo.js';
 
 const $ = (s) => document.querySelector(s);
 const timeStr = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -19,11 +20,11 @@ const TIPS = [
 ];
 
 let timer = null, watchId = null, map = null, here = null, follow = true;
-let hooks = { toast: () => {}, onSaveTrack: () => {}, onFinished: () => {}, fmtDist: (km) => `${km.toFixed(1)} km` };
+let hooks = { toast: () => {}, onFinished: () => {}, fmtDist: (km) => `${km.toFixed(1)} km` };
 export const setWalkHooks = (h) => { hooks = { ...hooks, ...h }; };
 
 export function startWalk({ length, route = null, name = 'My walk', loop = true }) {
-  save('syl.activeWalk', { start: Date.now(), length, route: route ? thin(route, 1500) : null, loop, name, track: [], buzzed: false });
+  save('syl.activeWalk', { start: Date.now(), length, route: route ? thin(route, 1500) : null, loop, name, buzzed: false });
   open();
 }
 
@@ -44,7 +45,7 @@ function open() {
 
   requestAnimationFrame(() => {
     if (map) { map.remove(); map = null; }
-    const first = a.route ? { lat: a.route[0][0], lon: a.route[0][1] } : (a.track[0] ? { lat: a.track[0][0], lon: a.track[0][1] } : { lat: 54, lon: -2 });
+    const first = a.route ? { lat: a.route[0][0], lon: a.route[0][1] } : { lat: 54, lon: -2 };
     map = makeMap($('#walkMap'), first, 15);
     if (hasRoute) {
       drawRoute(map, a.route);
@@ -53,7 +54,7 @@ function open() {
     }
     here = youAreHere(map);
     map.on('dragstart', () => { follow = false; });
-    if (!hasRoute && !a.track.length) { $('#walkMap').hidden = true; $('#walkNoRoute').hidden = false; }
+    if (!hasRoute) { $('#walkMap').hidden = true; $('#walkNoRoute').hidden = false; }
   });
 
   startGPS();
@@ -67,20 +68,11 @@ function startGPS() {
   $('#walkGps').textContent = 'Finding you on the map…';
   if (watchId != null) navigator.geolocation.clearWatch(watchId);
   watchId = navigator.geolocation.watchPosition((pos) => {
-    const { latitude: lat, longitude: lon, accuracy } = pos.coords;
-    const a = load('syl.activeWalk', null);
-    if (!a) return;
+    const { latitude: lat, longitude: lon } = pos.coords;
+    if (!load('syl.activeWalk', null)) return;
     if ($('#walkMap').hidden) { $('#walkMap').hidden = false; $('#walkNoRoute').hidden = true; map?.invalidateSize(); map?.setView([lat, lon], 16); }
     here?.move(lat, lon, follow);
-    $('#walkGps').textContent = 'Keep this screen open to track your route. Tap here to re-centre.';
-    if (accuracy <= 40) {
-      const last = a.track[a.track.length - 1];
-      if (!last || distKm({ lat: last[0], lon: last[1] }, { lat, lon }) * 1000 >= 10) {
-        a.track.push([+lat.toFixed(6), +lon.toFixed(6)]);
-        if (a.track.length > 4000) a.track = thin(a.track, 2000);
-        save('syl.activeWalk', a);
-      }
-    }
+    $('#walkGps').textContent = 'The blue dot is you. Tap here to re-centre.';
   }, (err) => {
     $('#walkGps').textContent = err.code === 1 ? "Location is off, so we can't show you on the map. The timer still works." : 'Waiting for GPS…';
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
@@ -123,15 +115,12 @@ export function finishWalk(record) {
   if (!a || !record) return;
   const mins = Math.round((Date.now() - a.start) / 60000);
   if (mins < 3) { hooks.toast('That was a quick one! Walks over 3 minutes get counted.'); return; }
-  const trackKm = a.track.length > 1 ? pathKm(a.track) : 0;
-  logWalk({ start: a.start, mins, km: +trackKm.toFixed(2) });
+  const routeKm = a.route && a.route.length > 1 ? pathKm(a.route) : 0;
+  logWalk({ start: a.start, mins, km: +routeKm.toFixed(2) });
   const n = walksThisWeek().length;
   const cheers = ['Your legs thank you.', 'Fresh air: 1, sofa: 0.', "That's the good stuff.", 'Brain: refreshed.'];
-  const dist = trackKm >= 0.3 ? ` and about ${hooks.fmtDist(trackKm)}` : '';
+  const dist = routeKm >= 0.3 ? ` on a ${hooks.fmtDist(routeKm)} route` : '';
   $('#doneText').textContent = `${mins} minutes of fresh air${dist}. That's ${n} walk${n > 1 ? 's' : ''} this week. ${cheers[n % cheers.length]}`;
-  const canSave = !a.route && trackKm >= 0.3;
-  $('#saveRecordedBtn').hidden = !canSave;
-  $('#saveRecordedBtn').onclick = () => { $('#done').hidden = true; hooks.onSaveTrack({ coords: thin(a.track), km: trackKm, name: a.name }); };
   $('#done').hidden = false;
   hooks.onFinished();
 }

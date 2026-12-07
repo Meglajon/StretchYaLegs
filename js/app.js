@@ -7,6 +7,7 @@ import { distKm, kmForMins, minsForKm, pathKm, thin, parseGPX, toGPX, download }
 import { makeMap, pin, drawRoute, fit } from './map.js';
 import { settings as S, saveSettings, load, save, uid, myWalks, getWalk, addWalk, removeWalk, myPlaces, getPlace, addPlace, removePlace, walksThisWeek, weekStart } from './store.js';
 import { startWalk, resumeWalk, bindWalkMode, setWalkHooks } from './walkmode.js';
+import { openMark, closeMark, resumeMark, bindMark, setMarkHooks, markDraft } from './mark.js';
 
 // ---------- helpers ----------
 const $ = (s) => document.querySelector(s);
@@ -271,7 +272,7 @@ function resolveWalk(id) {
   if (id === 'door') return doorCand();
   if (/^w[a-z0-9]+$/.test(id) && getWalk(id)) {
     const w = getWalk(id);
-    return { ...w, kind: 'saved', emoji: w.emoji || '⭐', label: w.label || ({ gpx: 'Imported walk', recorded: 'Recorded walk' }[w.source] || 'Saved walk') };
+    return { ...w, kind: 'saved', emoji: w.emoji || '⭐', label: w.label || ({ gpx: 'Imported walk', recorded: 'Recorded walk', marked: 'Your marked route' }[w.source] || 'Saved walk') };
   }
   if (/^p[a-z0-9]+$/.test(id) && getPlace(id)) {
     return { ...getPlace(id), kind: 'place', emoji: '⭐', label: 'Your place' };
@@ -651,14 +652,16 @@ async function renderStops(v, start) {
 // ---------- MY WALKS ----------
 function renderMine() {
   const walks = myWalks();
-  const src = { gpx: 'Imported', recorded: 'Recorded', saved: 'Saved' };
+  const src = { gpx: 'Imported', recorded: 'Recorded', saved: 'Saved', marked: 'Marked' };
+  const d = markDraft();
+  $('#markBtn').innerHTML = d ? `<span aria-hidden="true">✏️</span> Carry on marking (${d.points.length} point${d.points.length > 1 ? 's' : ''})` : '<span aria-hidden="true">✏️</span> Mark my own route';
   $('#myWalkList').innerHTML = walks.length ? walks.map((w) => `
     <li><a class="walk-card" href="#/walk/${w.id}">
       <span class="wc-emoji" aria-hidden="true">${w.emoji || '⭐'}</span>
       <span class="wc-body"><span class="wc-name">${esc(w.name)}</span>
       <span class="wc-meta">${fmtDist(w.km || pathKm(w.coords))} · ${src[w.source] || 'Saved'} ${new Date(w.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span></span>
       <span class="wc-go" aria-hidden="true">›</span></a></li>`).join('')
-    : '<li class="empty">No walks yet. Save one you like, import a GPX file, or record your next walk.</li>';
+    : '<li class="empty">No walks yet. Save one you like, import a GPX file, or mark out your own route.</li>';
 
   const places = myPlaces();
   $('#myPlaceList').innerHTML = places.length ? places.map((p) => `
@@ -755,7 +758,7 @@ function startAgain() {
 }
 
 // ---------- suggest a change ----------
-const APP_VERSION = '5';
+const APP_VERSION = '6';
 const KIND_WORDS = { idea: '💡 Idea', change: '✏️ Change', problem: "🐞 Something's wrong" };
 let suggestKind = 'idea';
 const loadRequests = () => load('syl.requests', []);
@@ -899,7 +902,7 @@ function bind() {
   // My walks & places
   $('#gpxInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) importGPX(f); e.target.value = ''; });
   $('label[for="gpxInput"]').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#gpxInput').click(); } });
-  $('#recordBtn').addEventListener('click', () => startWalk({ length: S.length, route: null, name: 'My recorded walk' }));
+  $('#markBtn').addEventListener('click', openMark);
   $('#addPlaceBtn').addEventListener('click', openPlaceSheet);
   $('#placeHereBtn').addEventListener('click', async (e) => {
     const btn = e.currentTarget; const orig = btn.innerHTML; btn.innerHTML = 'Finding you…';
@@ -955,12 +958,22 @@ function bind() {
     toast,
     fmtDist,
     onFinished: () => { if (!$('#findView').hidden) renderWeek(); },
-    onSaveTrack: (t) => openNameSheet('My walk', (n, note) => {
-      const first = { lat: t.coords[0][0], lon: t.coords[0][1] }, last = { lat: t.coords.at(-1)[0], lon: t.coords.at(-1)[1] };
-      const w = addWalk({ name: n, note, source: 'recorded', emoji: '⏺️', label: 'Recorded walk', coords: t.coords, km: +t.km.toFixed(2), loop: distKm(first, last) < 0.4 });
-      toast('Saved to My walks ⭐');
-      location.hash = `#/walk/${w.id}`;
-    }),
+  });
+
+  bindMark();
+  setMarkHooks({
+    toast,
+    fmtDist,
+    center: () => S.start || { lat: 54, lon: -2 },
+    onSave: (r) => {
+      closeMark();
+      openNameSheet('My route', (n, note) => {
+        const w = addWalk({ name: n, note, source: 'marked', emoji: '✏️', label: 'Your marked route', coords: thin(r.coords), km: +r.km.toFixed(2), loop: r.loop });
+        r.done();
+        toast('Saved to My walks ⭐');
+        location.hash = `#/walk/${w.id}`;
+      });
+    },
   });
 
   window.addEventListener('hashchange', route);
@@ -972,3 +985,4 @@ function bind() {
 bind();
 route();
 resumeWalk();
+resumeMark();
